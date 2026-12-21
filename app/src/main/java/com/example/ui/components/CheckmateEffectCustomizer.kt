@@ -27,14 +27,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.ElectricBolt
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.SlowMotionVideo
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,11 +62,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
+import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceType
+import com.example.chess.UnlockStats
 import com.example.ui.theme.LocalGlassTokens
 import kotlinx.coroutines.delay
 
@@ -70,6 +78,9 @@ private fun iconForEffect(effect: CheckmateEffect): ImageVector = when (effect) 
     CheckmateEffect.UFO_ABDUCTION -> Icons.Outlined.RocketLaunch
     CheckmateEffect.SLICE -> Icons.Outlined.ContentCut
     CheckmateEffect.BURN -> Icons.Outlined.LocalFireDepartment
+    CheckmateEffect.LIGHTNING -> Icons.Outlined.ElectricBolt
+    CheckmateEffect.ICE_FREEZE -> Icons.Outlined.AcUnit
+    CheckmateEffect.BLACK_HOLE -> Icons.Outlined.Public
 }
 
 @Composable
@@ -77,12 +88,21 @@ fun CheckmateEffectCustomizerContent(
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
+    captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
+    onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
+    var previewingEffect by remember(selectedEffect) { mutableStateOf(selectedEffect) }
     var replayKey by remember { mutableIntStateOf(0) }
+    var captureReplayKey by remember { mutableIntStateOf(0) }
     val previewProgress = remember { Animatable(0f) }
+    val captureProgress = remember { Animatable(1f) }
+
+    val isPreviewUnlocked = previewingEffect.isUnlocked(unlockStats)
 
     val pulseTransition = rememberInfiniteTransition(label = "previewPulse")
     val matePulse by pulseTransition.animateFloat(
@@ -92,34 +112,46 @@ fun CheckmateEffectCustomizerContent(
         label = "previewMatePulse"
     )
 
-    // Plays the selected effect immediately and loops gently so the user can see it live
-    LaunchedEffect(selectedEffect, replayKey) {
+    LaunchedEffect(previewingEffect, replayKey) {
         while (true) {
             previewProgress.snapTo(0f)
             previewProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = selectedEffect.durationMs, easing = LinearEasing)
+                animationSpec = tween(durationMillis = previewingEffect.durationMs, easing = LinearEasing)
             )
             delay(650L)
         }
     }
 
-    val shake = checkmateShakeOffset(selectedEffect, previewProgress.value)
+    LaunchedEffect(captureEffect, captureReplayKey) {
+        if (captureReplayKey > 0) {
+            captureProgress.snapTo(0f)
+            captureProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val shake = checkmateShakeOffset(previewingEffect, previewProgress.value)
     val previewShape = RoundedCornerShape(14.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Live mini-board stage (tap anywhere to replay instantly)
+        // Live mini-board stage (tap anywhere to replay + hear sound)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(152.dp)
                 .clip(previewShape)
                 .background(Color(0xFF09090B))
-                .border(1.5.dp, selectedEffect.accentColor.copy(alpha = 0.55f), previewShape)
-                .clickable { replayKey++ }
+                .border(1.5.dp, previewingEffect.accentColor.copy(alpha = 0.55f), previewShape)
+                .clickable {
+                    replayKey++
+                    onPreviewSound(previewingEffect)
+                }
                 .testTag("checkmate_preview_stage")
         ) {
             Canvas(
@@ -135,7 +167,6 @@ fun CheckmateEffectCustomizerContent(
                 val topLeft = Offset(center.x - cellSize * 0.5f, center.y - cellSize * 0.5f)
                 val demoKing = Piece(PieceType.KING, PieceColor.BLACK)
 
-                // Draw crisp 5x3 checkered patch centered around the king
                 for (row in -2..1) {
                     for (col in -3..3) {
                         val isLight = ((row + col) and 1) == 0
@@ -150,31 +181,37 @@ fun CheckmateEffectCustomizerContent(
                     }
                 }
 
-                // Draw animated king
-                drawMatedKingWithEffect(
-                    piece = demoKing,
-                    topLeft = topLeft,
-                    cellSize = cellSize,
-                    effect = selectedEffect,
-                    mp = previewProgress.value,
-                    customization = pieceCustomization
-                )
-
-                // Draw full effect overlay
-                drawCheckmateOverlay(
-                    effect = selectedEffect,
-                    center = center,
-                    topLeft = topLeft,
-                    cellSize = cellSize,
-                    matedKingPiece = demoKing,
-                    mp = previewProgress.value,
-                    matePulse = matePulse,
-                    pieceCustomization = pieceCustomization,
-                    vignetteRadiusCells = 2.6f
-                )
+                if (captureProgress.value < 0.99f) {
+                    drawCaptureEffect(
+                        effect = captureEffect,
+                        center = center,
+                        cellSize = cellSize,
+                        progress = captureProgress.value,
+                        accentFallback = boardTheme.accent
+                    )
+                } else {
+                    drawMatedKingWithEffect(
+                        piece = demoKing,
+                        topLeft = topLeft,
+                        cellSize = cellSize,
+                        effect = previewingEffect,
+                        mp = previewProgress.value,
+                        customization = pieceCustomization
+                    )
+                    drawCheckmateOverlay(
+                        effect = previewingEffect,
+                        center = center,
+                        topLeft = topLeft,
+                        cellSize = cellSize,
+                        matedKingPiece = demoKing,
+                        mp = previewProgress.value,
+                        matePulse = matePulse,
+                        pieceCustomization = pieceCustomization,
+                        vignetteRadiusCells = 2.6f
+                    )
+                }
             }
 
-            // Minimalist top-left label pill & top-right replay hint
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -185,67 +222,85 @@ fun CheckmateEffectCustomizerContent(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.68f))
-                        .border(1.dp, selectedEffect.accentColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(1.dp, previewingEffect.accentColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text(
-                        text = selectedEffect.displayName.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = selectedEffect.accentColor
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (!isPreviewUnlocked) {
+                            Icon(Icons.Outlined.Lock, contentDescription = "Locked", tint = previewingEffect.accentColor, modifier = Modifier.size(12.dp))
+                        }
+                        Text(
+                            text = previewingEffect.displayName.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = previewingEffect.accentColor
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.62f))
+                        .background(Color.Black.copy(alpha = 0.66f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(
-                            imageVector = Icons.Outlined.Replay,
-                            contentDescription = "Tap to replay preview",
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Tap to replay",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Outlined.VolumeUp, contentDescription = "Sound", tint = Color.White, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Outlined.Replay, contentDescription = "Replay", tint = Color.White, modifier = Modifier.size(13.dp))
+                        Text(text = "Tap", style = MaterialTheme.typography.labelSmall, color = Color.White)
                     }
                 }
             }
         }
 
-        // Description caption
-        Text(
-            text = selectedEffect.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = tokens.subtleText
-        )
+        // Caption / unlock status
+        if (isPreviewUnlocked) {
+            Text(
+                text = previewingEffect.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.subtleText
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = previewingEffect.accentColor, modifier = Modifier.size(14.dp))
+                Text(
+                    text = "Previewing · Unlock: ${previewingEffect.unlockLabel}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = previewingEffect.accentColor
+                )
+            }
+        }
 
-        // Horizontal selector chips
+        // 8 Finisher selector chips (locked ones are still live-previewable!)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(CheckmateEffect.entries) { effect ->
+                val unlocked = effect.isUnlocked(unlockStats)
                 val isSelected = effect == selectedEffect
+                val isPreviewing = effect == previewingEffect
                 val chipShape = RoundedCornerShape(12.dp)
                 Row(
                     modifier = Modifier
                         .height(48.dp)
                         .clip(chipShape)
                         .background(
-                            if (isSelected) effect.accentColor.copy(alpha = 0.16f)
-                            else MaterialTheme.colorScheme.surfaceVariant
+                            when {
+                                isSelected -> effect.accentColor.copy(alpha = 0.18f)
+                                isPreviewing -> effect.accentColor.copy(alpha = 0.08f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            }
                         )
                         .border(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) effect.accentColor else tokens.borderTop,
+                            width = if (isSelected || isPreviewing) 1.5.dp else 1.dp,
+                            color = if (isSelected || isPreviewing) effect.accentColor else tokens.borderTop,
                             shape = chipShape
                         )
                         .clickable {
-                            onSelectEffect(effect)
+                            previewingEffect = effect
                             replayKey++
+                            onPreviewSound(effect)
+                            if (unlocked) onSelectEffect(effect)
                         }
                         .padding(horizontal = 12.dp)
                         .testTag("checkmate_effect_${effect.name.lowercase()}"),
@@ -255,22 +310,74 @@ fun CheckmateEffectCustomizerContent(
                     Icon(
                         imageVector = iconForEffect(effect),
                         contentDescription = null,
-                        tint = if (isSelected) effect.accentColor else tokens.subtleText,
+                        tint = if (isSelected || isPreviewing) effect.accentColor else tokens.subtleText,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = effect.displayName,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (isSelected) effect.accentColor else MaterialTheme.colorScheme.onSurface,
+                        color = if (isSelected || isPreviewing) effect.accentColor else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
-                    if (isSelected) {
-                        Icon(
+                    when {
+                        !unlocked -> Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = "Locked",
+                            tint = tokens.subtleText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        isSelected -> Icon(
                             imageVector = Icons.Outlined.Check,
                             contentDescription = "Selected",
                             tint = effect.accentColor,
                             modifier = Modifier.size(16.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // Capture FX selector row
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = "CAPTURE FX",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = tokens.subtleText
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(CaptureEffect.entries) { fx ->
+                val active = fx == captureEffect
+                val chipShape = RoundedCornerShape(10.dp)
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(chipShape)
+                        .background(
+                            if (active) fx.accentColor.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .border(
+                            width = if (active) 1.5.dp else 1.dp,
+                            color = if (active) fx.accentColor else tokens.borderTop,
+                            shape = chipShape
+                        )
+                        .clickable {
+                            onSelectCaptureEffect(fx)
+                            captureReplayKey++
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag("capture_effect_${fx.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = fx.displayName,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (active) fx.accentColor else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    if (active) {
+                        Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = fx.accentColor, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -283,7 +390,11 @@ fun CheckmateEffectCustomizerCard(
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
+    captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
+    onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier.fillMaxWidth()) {
@@ -296,9 +407,9 @@ fun CheckmateEffectCustomizerCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
-                    Text("Checkmate Effects", style = MaterialTheme.typography.titleLarge)
+                    Text("Checkmate & Capture FX", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "Pick how the king falls on mate",
+                        text = "8 finishers · 5 capture styles · live sound preview",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )
@@ -308,7 +419,11 @@ fun CheckmateEffectCustomizerCard(
                 boardTheme = boardTheme,
                 pieceCustomization = pieceCustomization,
                 selectedEffect = selectedEffect,
-                onSelectEffect = onSelectEffect
+                captureEffect = captureEffect,
+                unlockStats = unlockStats,
+                onSelectEffect = onSelectEffect,
+                onSelectCaptureEffect = onSelectCaptureEffect,
+                onPreviewSound = onPreviewSound
             )
         }
     }

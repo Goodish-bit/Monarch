@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GroupAdd
@@ -91,6 +92,7 @@ fun PlayHubScreen(
     onOpenOnlineMatch: (String) -> Unit,
     onOpenDailyPuzzle: () -> Unit,
     onOpenCameraScanner: () -> Unit = {},
+    onOpenOpenings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassTokens.current
@@ -302,6 +304,57 @@ fun PlayHubScreen(
                         }
                     }
                     GlassBadge(text = "CAMERA", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // Opening Trainer shortcut card
+        item {
+            GlassCard(
+                onClick = onOpenOpenings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_openings_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
+                                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = "Opening Trainer",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Opening Trainer",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Drill London, Sicilian, Caro-Kann & more",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = glass.subtleText
+                            )
+                        }
+                    }
+                    GlassBadge(text = "7 LINES", color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }

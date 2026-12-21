@@ -73,6 +73,9 @@ fun AnalysisScreen(
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: com.example.chess.CheckmateEffect = com.example.chess.CheckmateEffect.SLOW_TIME,
+    captureEffect: com.example.chess.CaptureEffect = com.example.chess.CaptureEffect.SPARKS,
+    onMoveSound: (Boolean) -> Unit = {},
+    onWrongSound: () -> Unit = {},
     onSquareTap: (Square) -> Unit,
     onStepTo: (Int) -> Unit,
     onToggleArrow: () -> Unit,
@@ -88,6 +91,7 @@ fun AnalysisScreen(
     val glass = LocalGlassTokens.current
     var fenInput by remember { mutableStateOf("") }
     var showFenImport by remember { mutableStateOf(false) }
+    var showMistakeDrill by remember { mutableStateOf(false) }
 
     val exportPgn = remember(state.moves, state.gameLabel) {
         ChessBoard.buildPgn(
@@ -178,6 +182,7 @@ fun AnalysisScreen(
                 theme = boardTheme,
                 pieceCustomization = pieceCustomization,
                 checkmateEffect = checkmateEffect,
+                captureEffect = captureEffect,
                 selectedSquare = state.selectedSquare,
                 legalMoves = state.legalMoves,
                 lastMove = state.lastMove,
@@ -245,6 +250,17 @@ fun AnalysisScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Game Review & Accuracy Card (auto-generated for completed games)
+        if (state.reviewComputing || state.reviewSummary != null) {
+            item {
+                com.example.ui.components.GameReviewCard(
+                    review = state.reviewSummary,
+                    isComputing = state.reviewComputing,
+                    onRetryMistakes = { showMistakeDrill = true }
+                )
             }
         }
 
@@ -358,5 +374,19 @@ fun AnalysisScreen(
                 }
             }
         }
+    }
+
+    val drills = state.reviewSummary?.mistakeDrills.orEmpty()
+    if (showMistakeDrill && drills.isNotEmpty()) {
+        com.example.ui.components.MistakeDrillDialog(
+            drills = drills,
+            boardTheme = boardTheme,
+            pieceCustomization = pieceCustomization,
+            checkmateEffect = checkmateEffect,
+            captureEffect = captureEffect,
+            onMoveSound = onMoveSound,
+            onWrongSound = onWrongSound,
+            onDismiss = { showMistakeDrill = false }
+        )
     }
 }

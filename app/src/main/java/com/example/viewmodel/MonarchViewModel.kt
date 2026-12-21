@@ -7,12 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.chess.AiDifficulty
 import com.example.chess.BoardTheme
 import com.example.chess.BotStyle
+import com.example.chess.CaptureEffect
+import com.example.chess.CheckmateEffect
 import com.example.chess.ChessAiEngine
 import com.example.chess.ChessBoard
 import com.example.chess.ChessBot
 import com.example.chess.ChessMove
 import com.example.chess.ChessPuzzle
 import com.example.chess.EvaluationResult
+import com.example.chess.GameReviewEngine
+import com.example.chess.GameReviewSummary
 import com.example.chess.GameStatus
 import com.example.chess.MoveQuality
 import com.example.chess.PieceColor
@@ -100,7 +104,8 @@ data class ActiveGameState(
     val gameOverTitle: String? = null,
     val gameOverReason: String? = null,
     val resultRecorded: Boolean = false,
-    val lastRatingDelta: Long = 0L
+    val lastRatingDelta: Long = 0L,
+    val premove: Pair<Square, Square>? = null
 ) {
     fun buildPgn(playerName: String): String {
         val white = if (playerColor == PieceColor.WHITE) playerName else opponentName
@@ -158,7 +163,9 @@ data class AnalysisState(
     val showBestArrow: Boolean = true,
     val flipped: Boolean = false,
     val gameLabel: String = "Free Analysis Board",
-    val linkedGameId: String? = null
+    val linkedGameId: String? = null,
+    val reviewSummary: GameReviewSummary? = null,
+    val reviewComputing: Boolean = false
 ) {
     val currentBoard: ChessBoard get() = boardHistory.getOrElse(cursorIndex) { ChessBoard.fromFen(ChessBoard.STARTING_FEN) }
     val lastMove: ChessMove? get() = if (cursorIndex > 0) moves.getOrNull(cursorIndex - 1)?.move else null
@@ -285,12 +292,20 @@ class MonarchViewModel(
     private var lastObservedMoveCounts = mutableMapOf<String, Long>()
 
     init {
+        soundManager.attachContext(appContext)
+        viewModelScope.launch {
+            localPrefs.collect { prefs ->
+                soundManager.enabled = prefs.soundEnabled
+                soundManager.hapticsEnabled = prefs.hapticsEnabled
+            }
+        }
         val repo = repository
         if (repo != null) {
             viewModelScope.launch {
                 repo.ensureProfileInitialized(currentUserId, initialDisplayName, initialPhotoUrl)
                     .onSuccess { profile ->
                         soundManager.enabled = profile.soundEnabled
+                        soundManager.hapticsEnabled = profile.hapticsEnabled
                         preferencesManager.save(
                             darkMode = profile.darkMode,
                             boardTheme = BoardTheme.fromNameSafe(profile.boardTheme),
@@ -301,12 +316,6 @@ class MonarchViewModel(
                     }
             }
             observeMoveAlerts()
-        } else {
-            viewModelScope.launch {
-                localPrefs.collect { prefs ->
-                    soundManager.enabled = prefs.soundEnabled
-                }
-            }
         }
         runAnalysisEngine()
     }
@@ -401,9 +410,25 @@ class MonarchViewModel(
         }
     }
 
-    fun setCheckmateEffect(effect: com.example.chess.CheckmateEffect) {
+    fun setCheckmateEffect(effect: CheckmateEffect) {
         viewModelScope.launch {
             preferencesManager.save(checkmateEffect = effect)
+        }
+    }
+
+    fun setCaptureEffect(effect: CaptureEffect) {
+        viewModelScope.launch {
+            preferencesManager.save(captureEffect = effect)
+        }
+    }
+
+    fun previewCheckmateSound(effect: CheckmateEffect) {
+        soundManager.playCheckmateEffect(effect)
+    }
+
+    fun recordOpeningCompleted() {
+        viewModelScope.launch {
+            preferencesManager.recordOpeningCompleted()
         }
     }
 
@@ -416,6 +441,7 @@ class MonarchViewModel(
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
+        soundManager.hapticsEnabled = enabled
         viewModelScope.launch {
             preferencesManager.save(hapticsEnabled = enabled)
             repository?.updatePreferences(currentUserId, hapticsEnabled = enabled)
@@ -593,10 +619,24 @@ class MonarchViewModel(
                         gameOverReason = if (finished) match.resultReason else null,
                         resultRecorded = prev?.resultRecorded ?: false,
                         lastRatingDelta = prev?.lastRatingDelta ?: 0L,
+                        premove = if (board.sideToMove == myColor) null else prev?.premove,
                         history = match.pgn.split(" ")
                             .filter { it.isNotBlank() && !it.endsWith(".") && it !in listOf("1-0", "0-1", "1/2-1/2", "*") }
                             .map { MoveRecord(san = it, uci = "", fenAfter = match.fen, move = ChessMove(Square(0, 0), Square(0, 0))) }
                     )
+
+                    // Auto-execute queued online premove as soon as opponent plays
+                    val queuedOnline = prev?.premove
+                    if (!finished && board.sideToMove == myColor && queuedOnline != null) {
+                        val pm = board.findLegalMove(queuedOnline.first, queuedOnline.second, PieceType.QUEEN)
+                            ?: board.findLegalMove(queuedOnline.first, queuedOnline.second, null)
+                        if (pm != null) {
+                            viewModelScope.launch {
+                                delay(90L)
+                                applyActiveMove(pm)
+                            }
+                        }
+                    }
 
                     if (finished && prev?.resultRecorded != true) {
                         val resultStr = when (title) {
@@ -678,9 +718,28 @@ class MonarchViewModel(
 
     fun onActiveSquareTap(square: Square) {
         val g = _activeGame.value ?: return
-        if (g.gameOverTitle != null || g.status.isGameOver() || g.thinking) return
+        if (g.gameOverTitle != null || g.status.isGameOver()) return
         if (g.mode == ActiveGameMode.ONLINE && g.onlineStatus != "ACTIVE") return
-        if (g.mode != ActiveGameMode.PASS_AND_PLAY && g.board.sideToMove != g.playerColor) return
+
+        // Premove support on opponent's turn in AI & Online games
+        if (g.mode != ActiveGameMode.PASS_AND_PLAY && g.board.sideToMove != g.playerColor) {
+            val clickedPiece = g.board.get(square)
+            val sel = g.selectedSquare
+            if (sel != null) {
+                if (sel == square) {
+                    _activeGame.update { it?.copy(selectedSquare = null, premove = null) }
+                } else {
+                    _activeGame.update { it?.copy(selectedSquare = null, premove = sel to square) }
+                }
+            } else if (clickedPiece != null && clickedPiece.color == g.playerColor) {
+                _activeGame.update { it?.copy(selectedSquare = square, legalMoves = emptyList()) }
+            } else if (g.premove != null) {
+                _activeGame.update { it?.copy(premove = null, selectedSquare = null) }
+            }
+            return
+        }
+
+        if (g.thinking) return
 
         val selected = g.selectedSquare
         if (selected != null) {
@@ -780,8 +839,13 @@ class MonarchViewModel(
         }
 
         if (nextStatus.isGameOver()) {
-            if (title == "Victory") soundManager.playVictory()
-            else if (title == "Defeat") soundManager.playDefeat()
+            if (nextStatus == GameStatus.CHECKMATE_WHITE_WINS || nextStatus == GameStatus.CHECKMATE_BLACK_WINS) {
+                soundManager.playCheckmateEffect(localPrefs.value.checkmateEffect)
+            } else if (title == "Victory") {
+                soundManager.playVictory()
+            } else if (title == "Defeat") {
+                soundManager.playDefeat()
+            }
             val resultStr = when (title) {
                 "Victory" -> "WIN"
                 "Defeat" -> "LOSS"
@@ -792,6 +856,20 @@ class MonarchViewModel(
             }
         } else {
             if (g.showEvalBar) refreshActiveEval()
+            // Auto-execute queued premove when it becomes the player's turn after AI reply
+            val queued = g.premove
+            if (g.mode == ActiveGameMode.AI && nextBoard.sideToMove == g.playerColor && queued != null) {
+                val legalPremove = nextBoard.findLegalMove(queued.first, queued.second, PieceType.QUEEN)
+                    ?: nextBoard.findLegalMove(queued.first, queued.second, null)
+                _activeGame.update { it?.copy(premove = null) }
+                if (legalPremove != null) {
+                    viewModelScope.launch {
+                        delay(110L)
+                        applyActiveMove(legalPremove)
+                    }
+                    return
+                }
+            }
             if (g.mode == ActiveGameMode.AI) {
                 triggerAiMoveIfNeeded()
             }
@@ -869,6 +947,11 @@ class MonarchViewModel(
         _activeGame.update { it?.copy(resultRecorded = true, lastRatingDelta = delta) }
         val pgn = g.buildPgn(profile.displayName)
         val estimatedAccuracy = (68L + (g.history.size.coerceAtMost(30) / 2L) + if (result == "WIN") 12L else 0L).coerceIn(50L, 98L)
+
+        // Track local unlock counters so offline & local players earn finishers immediately
+        viewModelScope.launch {
+            preferencesManager.recordGamePlayed(won = result == "WIN")
+        }
 
         val repo = repository ?: return
         viewModelScope.launch {
@@ -995,10 +1078,35 @@ class MonarchViewModel(
             moves = moves,
             cursorIndex = boards.lastIndex,
             gameLabel = "Review vs ${g.opponentName}",
-            flipped = g.playerColor == PieceColor.BLACK
+            flipped = g.playerColor == PieceColor.BLACK,
+            reviewSummary = null,
+            reviewComputing = boards.size >= 2 && moves.isNotEmpty()
         )
         _aiCoachState.value = AiCoachState.Idle
         runAnalysisEngine()
+
+        if (boards.size >= 2 && moves.isNotEmpty()) {
+            viewModelScope.launch {
+                val summary = withContext(Dispatchers.Default) {
+                    GameReviewEngine.analyzeGame(
+                        boardSnapshots = boards,
+                        playedMoves = moves.map { it.move },
+                        playedSans = moves.map { it.san },
+                        playerColor = g.playerColor
+                    )
+                }
+                val gradedMoves = moves.mapIndexed { idx, rec ->
+                    rec.copy(quality = summary.moveGrades.getOrNull(idx))
+                }
+                _analysisState.update {
+                    it.copy(
+                        moves = gradedMoves,
+                        reviewSummary = summary,
+                        reviewComputing = false
+                    )
+                }
+            }
+        }
     }
 
     fun openSavedGameInAnalysis(saved: SavedGame) {
@@ -1097,6 +1205,7 @@ class MonarchViewModel(
             val isComplete = nextStep >= p.puzzle.solutionUci.size
             if (isComplete) {
                 soundManager.playPuzzleSolved()
+                viewModelScope.launch { preferencesManager.recordPuzzleSolved() }
                 val elapsed = ((System.currentTimeMillis() - p.startedAtMs) / 1000L).coerceAtLeast(1L)
                 val profile = currentProfile()
                 val isDaily = p.puzzle.id == PuzzleLibrary.dailyPuzzle().id && p.category == PuzzleCategory.DAILY
@@ -1428,7 +1537,9 @@ class MonarchViewModel(
 
     private fun playSoundForMove(move: ChessMove, status: GameStatus) {
         when {
-            status == GameStatus.CHECK || status == GameStatus.CHECKMATE_WHITE_WINS || status == GameStatus.CHECKMATE_BLACK_WINS ->
+            status == GameStatus.CHECKMATE_WHITE_WINS || status == GameStatus.CHECKMATE_BLACK_WINS ->
+                Unit // Checkmate plays dedicated finisher audio + haptic waveform
+            status == GameStatus.CHECK ->
                 soundManager.playCheck()
             move.isCastlingKingside || move.isCastlingQueenside ->
                 soundManager.playCastle()

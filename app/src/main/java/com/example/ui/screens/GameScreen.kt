@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.chess.BoardTheme
+import com.example.chess.CaptureEffect
 import com.example.chess.GameStatus
 import com.example.chess.CheckmateEffect
 import com.example.chess.Piece
@@ -81,6 +82,7 @@ import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.PieceType
 import com.example.chess.Square
+import com.example.chess.UnlockStats
 import com.example.ui.components.CheckmateEffectCustomizerContent
 import com.example.ui.components.ChessBoardView
 import com.example.ui.components.GlassBadge
@@ -106,6 +108,8 @@ fun GameScreen(
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
+    captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    unlockStats: UnlockStats = UnlockStats(),
     soundEnabled: Boolean,
     onSquareTap: (Square) -> Unit,
     onSelectPromotion: (PieceType) -> Unit,
@@ -123,6 +127,8 @@ fun GameScreen(
     onSelectLightTint: (PieceTint) -> Unit = {},
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
+    onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
     onBack: () -> Unit,
@@ -277,15 +283,23 @@ fun GameScreen(
                     theme = boardTheme,
                     pieceCustomization = pieceCustomization,
                     checkmateEffect = checkmateEffect,
+                    captureEffect = captureEffect,
+                    premove = game.premove,
                     selectedSquare = game.selectedSquare,
                     legalMoves = game.legalMoves,
                     lastMove = game.lastMove,
                     hintMoveArrow = game.hintMove,
                     flipped = game.flipped,
-                    interactive = game.gameOverTitle == null && !game.thinking,
+                    interactive = game.gameOverTitle == null,
                     onSquareTap = onSquareTap,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (game.premove != null) {
+                    GlassBadge(
+                        text = "PREMOVE: ${game.premove.first.toAlgebraic()}→${game.premove.second.toAlgebraic()} (TAP BOARD TO CANCEL)",
+                        color = Color(0xFFA78BFA)
+                    )
+                }
 
                 // Bottom Player Bar
                 PlayerClockHeader(
@@ -499,7 +513,11 @@ fun GameScreen(
                     boardTheme = boardTheme,
                     pieceCustomization = pieceCustomization,
                     selectedEffect = checkmateEffect,
-                    onSelectEffect = onSelectCheckmateEffect
+                    captureEffect = captureEffect,
+                    unlockStats = unlockStats,
+                    onSelectEffect = onSelectCheckmateEffect,
+                    onSelectCaptureEffect = onSelectCaptureEffect,
+                    onPreviewSound = onPreviewCheckmateSound
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -619,7 +637,7 @@ fun GameScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text("Analyze Game")
+                        Text("Review & Accuracy")
                     }
 
                     Row(

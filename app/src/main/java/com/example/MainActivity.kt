@@ -232,12 +232,20 @@ private fun AuthenticatedMonarchApp(
     val boardTheme = profile?.boardTheme?.let { BoardTheme.fromNameSafe(it) } ?: localPrefs.boardTheme
     val pieceCustomization = localPrefs.pieceCustomization
     val checkmateEffect = localPrefs.checkmateEffect
+    val captureEffect = localPrefs.captureEffect
+    val unlockStats = com.example.chess.UnlockStats(
+        gamesPlayed = maxOf(localPrefs.localGamesPlayed, ((profile?.wins ?: 0) + (profile?.losses ?: 0) + (profile?.draws ?: 0)).toInt()),
+        wins = maxOf(localPrefs.localWins, (profile?.wins ?: 0).toInt()),
+        puzzlesSolved = maxOf(localPrefs.localPuzzlesSolved, (profile?.puzzlesSolved ?: 0).toInt()),
+        openingsCompleted = localPrefs.localOpeningsCompleted
+    )
     val soundEnabled = profile?.soundEnabled ?: localPrefs.soundEnabled
     val hapticsEnabled = profile?.hapticsEnabled ?: localPrefs.hapticsEnabled
     val notificationsEnabled = profile?.notificationsEnabled ?: localPrefs.notificationsEnabled
 
     var currentTab by remember { mutableStateOf(MonarchTab.PLAY) }
     var showCameraScanner by remember { mutableStateOf(false) }
+    var showOpenings by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(toastMessage) {
@@ -252,6 +260,7 @@ private fun AuthenticatedMonarchApp(
         Box(modifier = Modifier.fillMaxSize()) {
             val overlayMode = when {
                 showCameraScanner -> "camera"
+                showOpenings -> "openings"
                 activeGame != null -> "game"
                 else -> "hub"
             }
@@ -288,6 +297,21 @@ private fun AuthenticatedMonarchApp(
                         },
                         onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                     )
+                } else if (mode == "openings") {
+                    com.example.ui.screens.OpeningTrainerScreen(
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        checkmateEffect = checkmateEffect,
+                        captureEffect = captureEffect,
+                        onOpeningCompleted = {
+                            viewModel.recordOpeningCompleted()
+                            scope.launch { snackbarHostState.showSnackbar("Opening complete! Black Hole finisher unlocked.") }
+                        },
+                        onMoveSound = { isCap -> if (isCap) viewModel.soundManager.playCapture() else viewModel.soundManager.playMove() },
+                        onWrongSound = { viewModel.soundManager.playPuzzleWrong() },
+                        onSolvedSound = { viewModel.soundManager.playPuzzleSolved() },
+                        onBack = { showOpenings = false }
+                    )
                 } else if (mode == "game" && game != null) {
                     GameScreen(
                         game = game,
@@ -296,6 +320,8 @@ private fun AuthenticatedMonarchApp(
                         boardTheme = boardTheme,
                         pieceCustomization = pieceCustomization,
                         checkmateEffect = checkmateEffect,
+                        captureEffect = captureEffect,
+                        unlockStats = unlockStats,
                         soundEnabled = soundEnabled,
                         onSquareTap = viewModel::onActiveSquareTap,
                         onSelectPromotion = viewModel::selectPromotion,
@@ -313,6 +339,8 @@ private fun AuthenticatedMonarchApp(
                         onSelectLightTint = viewModel::setLightPieceTint,
                         onSelectDarkTint = viewModel::setDarkPieceTint,
                         onSelectCheckmateEffect = viewModel::setCheckmateEffect,
+                        onSelectCaptureEffect = viewModel::setCaptureEffect,
+                        onPreviewCheckmateSound = viewModel::previewCheckmateSound,
                         onRematch = viewModel::rematchActiveGame,
                         onAnalyze = {
                             viewModel.openActiveGameInAnalysis()
@@ -389,6 +417,9 @@ private fun AuthenticatedMonarchApp(
                                                 onOpenCameraScanner = {
                                                     viewModel.resetBoardScan()
                                                     showCameraScanner = true
+                                                },
+                                                onOpenOpenings = {
+                                                    showOpenings = true
                                                 }
                                             )
 
@@ -399,6 +430,7 @@ private fun AuthenticatedMonarchApp(
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
                                                 checkmateEffect = checkmateEffect,
+                                                captureEffect = captureEffect,
                                                 onSelectPuzzle = viewModel::selectPuzzle,
                                                 onStartRush = viewModel::startTacticalRush,
                                                 onSquareTap = viewModel::onPuzzleSquareTap,
@@ -413,6 +445,9 @@ private fun AuthenticatedMonarchApp(
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
                                                 checkmateEffect = checkmateEffect,
+                                                captureEffect = captureEffect,
+                                                onMoveSound = { isCap -> if (isCap) viewModel.soundManager.playCapture() else viewModel.soundManager.playMove() },
+                                                onWrongSound = { viewModel.soundManager.playPuzzleWrong() },
                                                 onSquareTap = viewModel::onAnalysisSquareTap,
                                                 onStepTo = viewModel::analysisStepTo,
                                                 onToggleArrow = viewModel::toggleAnalysisArrow,
@@ -435,6 +470,8 @@ private fun AuthenticatedMonarchApp(
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
                                                 checkmateEffect = checkmateEffect,
+                                                captureEffect = captureEffect,
+                                                unlockStats = unlockStats,
                                                 soundEnabled = soundEnabled,
                                                 hapticsEnabled = hapticsEnabled,
                                                 notificationsEnabled = notificationsEnabled,
@@ -445,6 +482,8 @@ private fun AuthenticatedMonarchApp(
                                                 onSelectLightTint = viewModel::setLightPieceTint,
                                                 onSelectDarkTint = viewModel::setDarkPieceTint,
                                                 onSelectCheckmateEffect = viewModel::setCheckmateEffect,
+                                                onSelectCaptureEffect = viewModel::setCaptureEffect,
+                                                onPreviewCheckmateSound = viewModel::previewCheckmateSound,
                                                 onSetSound = viewModel::setSoundEnabled,
                                                 onSetHaptics = viewModel::setHapticsEnabled,
                                                 onSetNotifications = viewModel::setNotificationsEnabled,

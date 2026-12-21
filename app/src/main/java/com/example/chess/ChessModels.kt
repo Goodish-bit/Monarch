@@ -263,12 +263,20 @@ enum class PiecePreset(
     CRIMSON_DUO("Crimson", PieceStyle.MINIMAL_FLAT, PieceTint.IVORY, PieceTint.CRIMSON)
 }
 
+data class UnlockStats(
+    val gamesPlayed: Int = 0,
+    val wins: Int = 0,
+    val puzzlesSolved: Int = 0,
+    val openingsCompleted: Int = 0
+)
+
 enum class CheckmateEffect(
     val displayName: String,
     val subtitle: String,
     val durationMs: Int,
     val dialogDelayMs: Long,
-    val accentColor: Color
+    val accentColor: Color,
+    val unlockLabel: String? = null
 ) {
     SLOW_TIME(
         displayName = "Slow Time",
@@ -304,11 +312,58 @@ enum class CheckmateEffect(
         durationMs = 2500,
         dialogDelayMs = 1950L,
         accentColor = Color(0xFFFB923C)
+    ),
+    LIGHTNING(
+        displayName = "Lightning",
+        subtitle = "Thunderbolt strikes from the sky",
+        durationMs = 2150,
+        dialogDelayMs = 1650L,
+        accentColor = Color(0xFF60A5FA),
+        unlockLabel = "Play 1 game"
+    ),
+    ICE_FREEZE(
+        displayName = "Ice Freeze",
+        subtitle = "Frost crystals seal the king in ice",
+        durationMs = 2400,
+        dialogDelayMs = 1850L,
+        accentColor = Color(0xFF67E8F9),
+        unlockLabel = "Solve 1 puzzle"
+    ),
+    BLACK_HOLE(
+        displayName = "Black Hole",
+        subtitle = "Singularity pulls the king into the void",
+        durationMs = 2700,
+        dialogDelayMs = 2150L,
+        accentColor = Color(0xFFA78BFA),
+        unlockLabel = "Win 1 game or finish an opening"
     );
+
+    fun isUnlocked(stats: UnlockStats): Boolean = when (this) {
+        SLOW_TIME, SHATTER, UFO_ABDUCTION, SLICE, BURN -> true
+        LIGHTNING -> stats.gamesPlayed >= 1
+        ICE_FREEZE -> stats.puzzlesSolved >= 1
+        BLACK_HOLE -> stats.wins >= 1 || stats.openingsCompleted >= 1
+    }
 
     companion object {
         fun fromNameSafe(name: String): CheckmateEffect =
             entries.firstOrNull { it.name == name } ?: SLOW_TIME
+    }
+}
+
+enum class CaptureEffect(
+    val displayName: String,
+    val accentColor: Color
+) {
+    SPARKS("Sparks", Color(0xFFFFFFFF)),
+    SHOCKWAVE("Shockwave", Color(0xFF34D399)),
+    INK_SPLASH("Ink Splash", Color(0xFFA78BFA)),
+    FLAME_POP("Flame Pop", Color(0xFFFB923C)),
+    LIGHTNING_ARC("Static", Color(0xFF38BDF8));
+
+    companion object {
+        fun fromNameSafe(name: String): CaptureEffect =
+            entries.firstOrNull { it.name == name } ?: SPARKS
     }
 }
 

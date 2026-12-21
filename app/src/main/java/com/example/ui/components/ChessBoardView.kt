@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
+import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
 import com.example.chess.ChessBoard
 import com.example.chess.ChessMove
@@ -61,6 +62,8 @@ fun ChessBoardView(
     lastMove: ChessMove?,
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
+    captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    premove: Pair<Square, Square>? = null,
     bestMoveArrow: ChessMove? = null,
     hintMoveArrow: ChessMove? = null,
     flipped: Boolean = false,
@@ -208,6 +211,20 @@ fun ChessBoardView(
                             color = theme.highlight.copy(alpha = if (isLight) 0.56f else 0.50f),
                             topLeft = topLeft,
                             size = Size(cellSize, cellSize)
+                        )
+                    }
+
+                    if (premove != null && (sq == premove.first || sq == premove.second)) {
+                        drawRect(
+                            color = Color(0xFFA78BFA).copy(alpha = 0.42f),
+                            topLeft = topLeft,
+                            size = Size(cellSize, cellSize)
+                        )
+                        drawRect(
+                            color = Color(0xFFC4B5FD),
+                            topLeft = topLeft + Offset(2f, 2f),
+                            size = Size(cellSize - 4f, cellSize - 4f),
+                            style = Stroke(width = 3.5f)
                         )
                     }
 
@@ -376,21 +393,13 @@ fun ChessBoardView(
                 val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
                 val fade = (1f - ip).coerceIn(0f, 1f)
                 if (lastMove.isCapture) {
-                    drawCircle(
-                        color = theme.accent.copy(alpha = 0.80f * fade),
-                        radius = cellSize * (0.20f + 0.58f * ip),
+                    drawCaptureEffect(
+                        effect = captureEffect,
                         center = center,
-                        style = Stroke(width = cellSize * 0.08f * fade)
+                        cellSize = cellSize,
+                        progress = ip,
+                        accentFallback = theme.accent
                     )
-                    for (i in 0 until 8) {
-                        val a = (2.0 * PI * i / 8.0 + 0.35).toFloat()
-                        val d = cellSize * (0.18f + 0.52f * ip)
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.85f * fade),
-                            radius = cellSize * 0.045f * fade,
-                            center = Offset(center.x + cos(a) * d, center.y + sin(a) * d)
-                        )
-                    }
                 } else {
                     drawCircle(
                         color = theme.accent.copy(alpha = 0.45f * fade),
@@ -431,7 +440,10 @@ fun ChessBoardView(
                 }
             }
 
-            // 5. Analysis best move / hint arrow
+            // 5. Analysis best move / hint / premove arrow
+            premove?.let { (from, to) ->
+                drawMoveArrow(ChessMove(from, to), cellSize, flipped, Color(0xCCA78BFA))
+            }
             bestMoveArrow?.let { move ->
                 drawMoveArrow(move, cellSize, flipped, Color(0xDD22C55E))
             }

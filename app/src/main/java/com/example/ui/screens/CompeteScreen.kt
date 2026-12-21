@@ -96,6 +96,8 @@ fun CompeteScreen(
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
+    captureEffect: com.example.chess.CaptureEffect = com.example.chess.CaptureEffect.SPARKS,
+    unlockStats: com.example.chess.UnlockStats = com.example.chess.UnlockStats(),
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     notificationsEnabled: Boolean,
@@ -106,6 +108,8 @@ fun CompeteScreen(
     onSelectLightTint: (PieceTint) -> Unit = {},
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
+    onSelectCaptureEffect: (com.example.chess.CaptureEffect) -> Unit = {},
+    onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
     onSetSound: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
@@ -237,13 +241,17 @@ fun CompeteScreen(
             )
         }
 
-        // Checkmate Effects Customizer (live animated preview)
+        // Checkmate & Capture FX Customizer (live animated + sound preview)
         item {
             CheckmateEffectCustomizerCard(
                 boardTheme = boardTheme,
                 pieceCustomization = pieceCustomization,
                 selectedEffect = checkmateEffect,
-                onSelectEffect = onSelectCheckmateEffect
+                captureEffect = captureEffect,
+                unlockStats = unlockStats,
+                onSelectEffect = onSelectCheckmateEffect,
+                onSelectCaptureEffect = onSelectCaptureEffect,
+                onPreviewSound = onPreviewCheckmateSound
             )
         }
 
