@@ -100,6 +100,9 @@ fun PlayHubScreen(
     onOpenAcademy: () -> Unit = {},
     onOpenSandbox: () -> Unit = {},
     onOpenClock: () -> Unit = {},
+    onOpenTraining: () -> Unit = {},
+    onOpenTournaments: () -> Unit = {},
+    onOpenSpectator: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassTokens.current
@@ -397,7 +400,7 @@ fun PlayHubScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFF43F5E), modifier = Modifier.size(22.dp))
                         Text("Sandbox", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("12 finishers", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                        Text("16 finishers", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
                     }
                 }
                 GlassCard(
@@ -411,6 +414,54 @@ fun PlayHubScreen(
                         Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
                         Text("Clock", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("Board timer", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+            }
+        }
+
+        // Monarch 3.0 Trio: Training Suite, Knockout Cups & Live Spectator
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlassCard(
+                    onClick = onOpenTraining,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_training_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(22.dp))
+                        Text("Training", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Survival & drills", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+                GlassCard(
+                    onClick = onOpenTournaments,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_tournaments_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Groups, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(22.dp))
+                        Text("Cups", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("4/8-player", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+                GlassCard(
+                    onClick = onOpenSpectator,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_spectator_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Public, contentDescription = null, tint = Color(0xFFFB923C), modifier = Modifier.size(22.dp))
+                        Text("Spectate", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Watch live", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
                     }
                 }
             }

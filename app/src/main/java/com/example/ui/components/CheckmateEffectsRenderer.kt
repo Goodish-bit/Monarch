@@ -148,6 +148,10 @@ fun checkmateShakeOffset(effect: CheckmateEffect, progress: Float): Offset {
         CheckmateEffect.GLITCH_DELETE,
         CheckmateEffect.PORTAL_DROP,
         CheckmateEffect.CROWN_CRUSH -> checkmateShakeOffsetPack2(effect, progress)
+        CheckmateEffect.TSUNAMI_WAVE,
+        CheckmateEffect.TORNADO_SPIN,
+        CheckmateEffect.ORBITAL_BEAM,
+        CheckmateEffect.KNIGHT_STAMPEDE -> checkmateShakeOffsetPack3(effect, progress)
     }
 }
 
@@ -187,6 +191,10 @@ fun DrawScope.drawMatedKingWithEffect(
         CheckmateEffect.GLITCH_DELETE,
         CheckmateEffect.PORTAL_DROP,
         CheckmateEffect.CROWN_CRUSH -> drawMatedKingPack2(piece, topLeft, cellSize, effect, mp, customization)
+        CheckmateEffect.TSUNAMI_WAVE,
+        CheckmateEffect.TORNADO_SPIN,
+        CheckmateEffect.ORBITAL_BEAM,
+        CheckmateEffect.KNIGHT_STAMPEDE -> drawMatedKingPack3(piece, topLeft, cellSize, effect, mp, customization)
     }
 }
 
@@ -225,6 +233,10 @@ fun DrawScope.drawCheckmateOverlay(
         CheckmateEffect.GLITCH_DELETE -> Color(0xFF041418)
         CheckmateEffect.PORTAL_DROP -> Color(0xFF120220)
         CheckmateEffect.CROWN_CRUSH -> Color(0xFF1A1403)
+        CheckmateEffect.TSUNAMI_WAVE -> Color(0xFF041421)
+        CheckmateEffect.TORNADO_SPIN -> Color(0xFF0E1318)
+        CheckmateEffect.ORBITAL_BEAM -> Color(0xFF180418)
+        CheckmateEffect.KNIGHT_STAMPEDE -> Color(0xFF1A1003)
         CheckmateEffect.SHATTER -> Color.Black
     }
     drawRect(
@@ -257,6 +269,10 @@ fun DrawScope.drawCheckmateOverlay(
         CheckmateEffect.GLITCH_DELETE,
         CheckmateEffect.PORTAL_DROP,
         CheckmateEffect.CROWN_CRUSH -> drawCheckmateOverlayPack2(effect, center, topLeft, cellSize, mp)
+        CheckmateEffect.TSUNAMI_WAVE,
+        CheckmateEffect.TORNADO_SPIN,
+        CheckmateEffect.ORBITAL_BEAM,
+        CheckmateEffect.KNIGHT_STAMPEDE -> drawCheckmateOverlayPack3(effect, center, topLeft, cellSize, mp)
     }
 }
 

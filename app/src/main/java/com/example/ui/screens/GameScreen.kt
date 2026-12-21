@@ -100,6 +100,9 @@ import com.example.ui.components.PieceCustomizerContent
 import com.example.ui.components.drawChessPiece
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
+import com.example.chess.BoardHexUtils
+import com.example.chess.FogOfWarHelper
+import com.example.util.AnimatedGifExporter
 import com.example.util.PgnExporter
 import com.example.util.VictoryCardSharer
 import com.example.viewmodel.ActiveGameMode
@@ -153,7 +156,13 @@ fun GameScreen(
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
     onBack: () -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
+    moveTrailsEnabled: Boolean = true,
+    pieceGlowAuras: Boolean = true,
+    customHexEnabled: Boolean = false,
+    customLightHex: String = "#E2E8F0",
+    customDarkHex: String = "#1E293B",
+    onSelectPocketPiece: (PieceType?) -> Unit = {}
 ) {
     BackHandler { onBack() }
 
@@ -320,30 +329,98 @@ fun GameScreen(
                     }
                 }
 
-                // Interactive Chessboard
-                ChessBoardView(
-                    board = game.board,
-                    theme = boardTheme,
-                    pieceCustomization = pieceCustomization,
-                    checkmateEffect = checkmateEffect,
-                    captureEffect = captureEffect,
-                    atmosphere = atmosphere,
-                    boardTexture = boardTexture,
-                    visualSettings = visualSettings,
-                    premove = game.premove,
-                    selectedSquare = game.selectedSquare,
-                    legalMoves = game.legalMoves,
-                    lastMove = game.lastMove,
-                    hintMoveArrow = game.hintMove,
-                    userArrows = game.userArrows,
-                    flipped = game.flipped,
-                    interactive = game.gameOverTitle == null,
-                    onSquareTap = onSquareTap,
-                    onDragMove = onDragMove,
-                    onDrawArrow = onDrawArrow,
-                    arrowDrawMode = arrowDrawMode,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // 3-Check live counters
+                if (game.variant == ChessVariant.THREE_CHECK) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        GlassBadge(text = "W Checks: ${game.whiteChecksGiven}/3", color = Color(0xFF38BDF8))
+                        GlassBadge(text = "B Checks: ${game.blackChecksGiven}/3", color = Color(0xFFF87171))
+                    }
+                }
+
+                // Crazyhouse Pocket Hand Tray
+                if (game.variant == ChessVariant.CRAZYHOUSE) {
+                    val pocket = if (game.board.sideToMove == PieceColor.WHITE) game.whitePocket else game.blackPocket
+                    if (pocket.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            itemsIndexed(pocket.distinct()) { _, pType ->
+                                val count = pocket.count { it == pType }
+                                val active = game.selectedPocketPiece == pType
+                                Box(
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(1.dp, if (active) MaterialTheme.colorScheme.primary else glass.borderTop, RoundedCornerShape(10.dp))
+                                        .clickable { onSelectPocketPiece(pType) }
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("${pType.sanSymbol.ifEmpty { "P" }}×$count", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Interactive Chessboard + Animated Emoji Burst Overlay
+                val fogMask = remember(game.board, game.variant, game.playerColor, game.mode) {
+                    if (game.variant == ChessVariant.FOG_OF_WAR && game.gameOverTitle == null) {
+                        val viewer = if (game.mode == ActiveGameMode.PASS_AND_PLAY) game.board.sideToMove else game.playerColor
+                        FogOfWarHelper.visibleSquares(game.board, viewer)
+                    } else null
+                }
+                val burstScale = remember { Animatable(0f) }
+                LaunchedEffect(game.burstSeq) {
+                    if (game.burstSeq > 0) {
+                        burstScale.snapTo(0.2f)
+                        burstScale.animateTo(1.35f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                        delay(700L)
+                        burstScale.animateTo(0f)
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    ChessBoardView(
+                        board = game.board,
+                        theme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        checkmateEffect = checkmateEffect,
+                        captureEffect = captureEffect,
+                        atmosphere = atmosphere,
+                        boardTexture = boardTexture,
+                        visualSettings = visualSettings,
+                        premove = game.premove,
+                        selectedSquare = game.selectedSquare,
+                        legalMoves = game.legalMoves,
+                        lastMove = game.lastMove,
+                        hintMoveArrow = game.hintMove,
+                        userArrows = game.userArrows,
+                        flipped = game.flipped,
+                        interactive = game.gameOverTitle == null,
+                        onSquareTap = onSquareTap,
+                        onDragMove = onDragMove,
+                        onDrawArrow = onDrawArrow,
+                        arrowDrawMode = arrowDrawMode,
+                        moveTrailsEnabled = moveTrailsEnabled,
+                        pieceGlowAuras = pieceGlowAuras,
+                        fogVisibleSquares = fogMask,
+                        customLightSquare = if (customHexEnabled) BoardHexUtils.parseHexColor(customLightHex, boardTheme.lightSquare) else null,
+                        customDarkSquare = if (customHexEnabled) BoardHexUtils.parseHexColor(customDarkHex, boardTheme.darkSquare) else null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (burstScale.value > 0.05f && game.burstEmoji != null) {
+                        Text(
+                            text = game.burstEmoji,
+                            style = MaterialTheme.typography.displayLarge,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .scale(burstScale.value)
+                        )
+                    }
+                }
                 if (game.premove != null) {
                     GlassBadge(
                         text = "PREMOVE: ${game.premove.first.toAlgebraic()}→${game.premove.second.toAlgebraic()} (TAP BOARD TO CANCEL)",
@@ -721,24 +798,41 @@ fun GameScreen(
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            VictoryCardSharer.shareVictoryCard(
-                                context = context,
-                                board = game.board,
-                                boardTheme = boardTheme,
-                                finisher = checkmateEffect,
-                                title = game.gameOverTitle,
-                                subtitle = game.gameOverReason ?: "Completed",
-                                moveCount = (game.history.size + 1) / 2
-                            )
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Share Victory Card")
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                VictoryCardSharer.shareVictoryCard(
+                                    context = context,
+                                    board = game.board,
+                                    boardTheme = boardTheme,
+                                    finisher = checkmateEffect,
+                                    title = game.gameOverTitle,
+                                    subtitle = game.gameOverReason ?: "Completed",
+                                    moveCount = (game.history.size + 1) / 2
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Share Card", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                AnimatedGifExporter.shareCheckmateGif(
+                                    context = context,
+                                    title = game.gameOverTitle,
+                                    subtitle = game.gameOverReason ?: "Completed",
+                                    effect = checkmateEffect,
+                                    moveCount = game.history.size
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("share_replay_gif_btn")
+                        ) {
+                            Text("Replay GIF", maxLines = 1)
+                        }
                     }
 
                     Button(

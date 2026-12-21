@@ -93,12 +93,13 @@ fun AcademyHubScreen(
     onLessonCompleted: () -> Unit,
     onEndgameCompleted: () -> Unit,
     onSaveCustomPuzzle: (String) -> Unit,
+    onStartSparring: (String, String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Bosses", "Lessons", "Endgames", "Creator")
+    val tabs = listOf("Bosses", "Lessons", "Endgames", "Spar", "Creator")
 
     Column(
         modifier = Modifier
@@ -178,12 +179,67 @@ fun AcademyHubScreen(
                 visualSettings = visualSettings,
                 onSolved = onEndgameCompleted
             )
-            3 -> PuzzleCreatorTab(
+            3 -> EndgameSparringTab(onStartSparring = onStartSparring)
+            4 -> PuzzleCreatorTab(
                 boardTheme = boardTheme,
                 pieceCustomization = pieceCustomization,
                 customPuzzles = customPuzzles,
                 onSaveCustomPuzzle = onSaveCustomPuzzle
             )
+        }
+    }
+}
+
+@Composable
+private fun EndgameSparringTab(onStartSparring: (String, String) -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Text(
+                "INTERACTIVE ENDGAME SPARRING",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFF34D399),
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Launch a live match against the AI from classic winning endgames.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFA1A1AA)
+            )
+        }
+        itemsIndexed(com.example.chess.EndgameSparringLibrary.SCENARIOS) { _, scenario ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF111114),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, scenario.accentColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .clickable { onStartSparring(scenario.fen, scenario.title) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(scenario.title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(scenario.difficulty, style = MaterialTheme.typography.labelSmall, color = scenario.accentColor)
+                        Text(scenario.goal, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA1A1AA))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onStartSparring(scenario.fen, scenario.title) },
+                        colors = ButtonDefaults.buttonColors(containerColor = scenario.accentColor),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black)
+                        Text("Spar", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

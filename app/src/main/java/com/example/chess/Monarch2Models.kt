@@ -44,7 +44,11 @@ enum class ChessVariant(val displayName: String, val subtitle: String, val badge
     STANDARD("Standard", "Classic rules of chess", "CLASSIC"),
     KING_OF_THE_HILL("King of Hill", "Reach e4/d4/e5/d5 with your king", "KOTH"),
     ATOMIC("Atomic", "Captures blast adjacent non-pawns", "BOOM"),
-    CHESS960("Chess960", "Randomized back rank every game", "960");
+    CHESS960("Chess960", "Randomized back rank every game", "960"),
+    THREE_CHECK("3-Check", "Deliver 3 checks to win instantly", "3CHK"),
+    CRAZYHOUSE("Crazyhouse", "Drop captured pieces back onto the board", "DROP"),
+    ANTICHESS("Antichess", "Captures mandatory · lose all pieces to win", "ANTI"),
+    FOG_OF_WAR("Fog of War", "Squares outside your vision stay hidden", "FOG");
 
     companion object {
         fun fromNameSafe(name: String): ChessVariant =

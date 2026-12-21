@@ -36,7 +36,19 @@ import com.example.chess.SoundPack
 import com.example.chess.Square
 import com.example.chess.TimeControl
 import com.example.chess.VariantHelper
+import com.example.chess.AmbientLoop
+import com.example.chess.AntichessHelper
+import com.example.chess.BlunderCard
+import com.example.chess.CrazyhouseHelper
+import com.example.chess.FogOfWarHelper
+import com.example.chess.Piece
+import com.example.chess.RepertoireNode
+import com.example.chess.TournamentBracket
+import com.example.chess.TournamentMatch
+import com.example.chess.guessBlunderMotif
 import com.example.chess.isGameOver
+import com.example.util.AmbientAudioManager
+import com.example.widget.MonarchWidgetProvider
 import com.example.data.AiCoachRepository
 import com.example.data.AiCoachState
 import com.example.data.BoardScanUiState
@@ -121,7 +133,15 @@ data class ActiveGameState(
     val capturedByWhite: List<PieceType> = emptyList(),
     val capturedByBlack: List<PieceType> = emptyList(),
     val userArrows: List<Pair<Square, Square>> = emptyList(),
-    val reactionMessage: String? = null
+    val reactionMessage: String? = null,
+    // Monarch 3.0 variant & FX state
+    val whiteChecksGiven: Int = 0,
+    val blackChecksGiven: Int = 0,
+    val whitePocket: List<PieceType> = emptyList(),
+    val blackPocket: List<PieceType> = emptyList(),
+    val selectedPocketPiece: PieceType? = null,
+    val burstEmoji: String? = null,
+    val burstSeq: Int = 0
 ) {
     fun buildPgn(playerName: String): String {
         val white = if (playerColor == PieceColor.WHITE) playerName else opponentName
@@ -199,6 +219,17 @@ class MonarchViewModel(
 ) : ViewModel() {
 
     val soundManager = ChessSoundManager()
+    val ambientAudioManager = AmbientAudioManager()
+
+    private val _tournamentBracket = MutableStateFlow<TournamentBracket?>(null)
+    val tournamentBracket: StateFlow<TournamentBracket?> = _tournamentBracket.asStateFlow()
+    private var activeTournamentMatchId: String? = null
+
+    private val _spectatedMatch = MutableStateFlow<OnlineMatch?>(null)
+    val spectatedMatch: StateFlow<OnlineMatch?> = _spectatedMatch.asStateFlow()
+    private val _spectatorError = MutableStateFlow<String?>(null)
+    val spectatorError: StateFlow<String?> = _spectatorError.asStateFlow()
+    private var spectatorJob: Job? = null
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
@@ -512,10 +543,131 @@ class MonarchViewModel(
     }
 
     fun sendQuickReaction(message: String) {
-        _activeGame.update { it?.copy(reactionMessage = message) }
+        val isEmoji = message.length <= 4
+        _activeGame.update { g ->
+            g?.copy(
+                reactionMessage = message,
+                burstEmoji = if (isEmoji) message else g.burstEmoji,
+                burstSeq = if (isEmoji) g.burstSeq + 1 else g.burstSeq
+            )
+        }
         viewModelScope.launch {
             delay(2200L)
             _activeGame.update { if (it?.reactionMessage == message) it.copy(reactionMessage = null) else it }
+        }
+    }
+
+    fun selectAmbientLoop(loop: AmbientLoop) {
+        ambientAudioManager.setLoop(loop, localPrefs.value.soundEnabled)
+        viewModelScope.launch { preferencesManager.save(ambientLoop = loop) }
+    }
+
+    fun setMoveTrailsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.save(moveTrailsEnabled = enabled) }
+    }
+
+    fun setPieceGlowAuras(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.save(pieceGlowAuras = enabled) }
+    }
+
+    fun setCustomHexEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.save(customHexEnabled = enabled) }
+    }
+
+    fun updateCustomHexColors(lightHex: String, darkHex: String) {
+        viewModelScope.launch { preferencesManager.save(customLightHex = lightHex, customDarkHex = darkHex) }
+    }
+
+    fun saveSurvivalBest(score: Int) {
+        viewModelScope.launch { preferencesManager.recordSurvivalBest(score) }
+    }
+
+    fun saveCoordBest(score: Int) {
+        viewModelScope.launch { preferencesManager.recordCoordBest(score) }
+    }
+
+    fun updateBlunderDeck(cards: List<BlunderCard>) {
+        viewModelScope.launch { preferencesManager.saveBlunderDeck(cards) }
+    }
+
+    fun saveRepertoire(nodes: List<RepertoireNode>) {
+        viewModelScope.launch { preferencesManager.saveRepertoire(nodes) }
+    }
+
+    fun startEndgameSparring(fen: String, label: String) {
+        stopActiveGameJobs()
+        val board = ChessBoard.fromFen(fen)
+        _activeGame.value = ActiveGameState(
+            mode = ActiveGameMode.AI,
+            board = board,
+            boardSnapshots = listOf(board),
+            status = board.evaluateStatus(),
+            playerColor = board.sideToMove,
+            opponentName = label,
+            opponentRating = 1600,
+            difficulty = AiDifficulty.ADVANCED,
+            timeControl = TimeControl.UNLIMITED,
+            flipped = board.sideToMove == PieceColor.BLACK,
+            variant = ChessVariant.STANDARD
+        )
+    }
+
+    fun createTournament(size: Int) {
+        val p = currentProfile()
+        _tournamentBracket.value = TournamentBracket.create(p.displayName, p.rating.toInt(), size)
+    }
+
+    fun playTournamentMatch(match: TournamentMatch) {
+        val opp = if (match.p1?.isHuman == true) match.p2 else match.p1
+        val bot = opp?.bot ?: return
+        activeTournamentMatchId = match.id
+        startAiGame(difficulty = bot.difficulty, bot = bot)
+    }
+
+    fun resolveTournamentMatch(matchId: String, humanWon: Boolean) {
+        val cur = _tournamentBracket.value ?: return
+        val match = cur.matches.firstOrNull { it.id == matchId } ?: return
+        val humanId: String = (if (match.p1?.isHuman == true) match.p1.id else match.p2?.id) ?: return
+        val botId: String = (if (match.p1?.isHuman == true) match.p2?.id else match.p1?.id) ?: return
+        _tournamentBracket.value = cur.advanceWinner(matchId, if (humanWon) humanId else botId).simulateBotMatches()
+        if (activeTournamentMatchId == matchId) activeTournamentMatchId = null
+    }
+
+    fun observeSpectatorRoom(roomCode: String) {
+        val repo = repository ?: run {
+            _spectatorError.value = "Spectator mode requires Firebase online sync."
+            return
+        }
+        spectatorJob?.cancel()
+        _spectatorError.value = null
+        spectatorJob = viewModelScope.launch {
+            repo.observeMatch(roomCode.uppercase(), currentUserId)
+                .catch { e -> _spectatorError.value = e.localizedMessage ?: "Room unavailable." }
+                .collect { match ->
+                    if (match == null) {
+                        _spectatorError.value = "Room $roomCode not found."
+                    } else {
+                        _spectatorError.value = null
+                        _spectatedMatch.value = match
+                    }
+                }
+        }
+    }
+
+    fun stopSpectating() {
+        spectatorJob?.cancel()
+        spectatorJob = null
+        _spectatedMatch.value = null
+        _spectatorError.value = null
+    }
+
+    fun selectPocketPiece(type: PieceType?) {
+        _activeGame.update { g ->
+            g?.copy(
+                selectedPocketPiece = if (g.selectedPocketPiece == type) null else type,
+                selectedSquare = null,
+                legalMoves = emptyList()
+            )
         }
     }
 
@@ -858,6 +1010,44 @@ class MonarchViewModel(
 
         if (g.thinking) return
 
+        // Crazyhouse pocket drop placement
+        val dropType = g.selectedPocketPiece
+        if (g.variant == ChessVariant.CRAZYHOUSE && dropType != null) {
+            if (CrazyhouseHelper.canDropOn(g.board, dropType, square)) {
+                val mover = g.board.sideToMove
+                val nextBoard = CrazyhouseHelper.dropPiece(g.board, Piece(dropType, mover), square)
+                val nextWPocket = if (mover == PieceColor.WHITE) g.whitePocket.toMutableList().apply { remove(dropType) } else g.whitePocket
+                val nextBPocket = if (mover == PieceColor.BLACK) g.blackPocket.toMutableList().apply { remove(dropType) } else g.blackPocket
+                val nextStatus = nextBoard.evaluateStatus()
+                val rec = MoveRecord(
+                    san = "${dropType.sanSymbol}@${square.toAlgebraic()}",
+                    uci = "${dropType.fenChar}@${square.toAlgebraic()}",
+                    fenAfter = nextBoard.toFen(),
+                    move = ChessMove(square, square)
+                )
+                soundManager.playMove()
+                val (title, reason) = evaluateGameOverBanner(nextStatus, g.mode, g.playerColor)
+                _activeGame.update {
+                    it?.copy(
+                        board = nextBoard,
+                        status = nextStatus,
+                        selectedPocketPiece = null,
+                        lastMove = ChessMove(square, square),
+                        history = g.history + rec,
+                        boardSnapshots = g.boardSnapshots + nextBoard,
+                        whitePocket = nextWPocket,
+                        blackPocket = nextBPocket,
+                        gameOverTitle = title,
+                        gameOverReason = reason
+                    )
+                }
+                if (g.mode == ActiveGameMode.AI && !nextStatus.isGameOver()) triggerAiMoveIfNeeded()
+                return
+            } else {
+                _activeGame.update { it?.copy(selectedPocketPiece = null) }
+            }
+        }
+
         val selected = g.selectedSquare
         if (selected != null) {
             val matching = g.legalMoves.filter { it.to == square }
@@ -873,8 +1063,13 @@ class MonarchViewModel(
 
         val piece = g.board.get(square)
         if (piece != null && piece.color == g.board.sideToMove) {
-            val moves = g.board.legalMovesFrom(square)
-            _activeGame.update { it?.copy(selectedSquare = square, legalMoves = moves, userArrows = emptyList()) }
+            val rawMoves = g.board.legalMovesFrom(square)
+            val moves = if (g.variant == ChessVariant.ANTICHESS) {
+                val allMoves = g.board.generateLegalMoves(g.board.sideToMove)
+                val forced = AntichessHelper.filterForcedCaptures(g.board, allMoves)
+                rawMoves.filter { it in forced }
+            } else rawMoves
+            _activeGame.update { it?.copy(selectedSquare = square, legalMoves = moves, userArrows = emptyList(), selectedPocketPiece = null) }
         } else {
             _activeGame.update { it?.copy(selectedSquare = null, legalMoves = emptyList(), userArrows = emptyList()) }
         }
@@ -926,9 +1121,32 @@ class MonarchViewModel(
             viewModelScope.launch { preferencesManager.recordCapture() }
         }
         val kothWinner = if (g.variant == ChessVariant.KING_OF_THE_HILL) VariantHelper.kingOfTheHillWinner(nextBoard) else null
+        val gaveCheck = nextBoard.isInCheck(nextBoard.sideToMove)
+        val newWChecks = if (g.variant == ChessVariant.THREE_CHECK && movedColor == PieceColor.WHITE && gaveCheck) g.whiteChecksGiven + 1 else g.whiteChecksGiven
+        val newBChecks = if (g.variant == ChessVariant.THREE_CHECK && movedColor == PieceColor.BLACK && gaveCheck) g.blackChecksGiven + 1 else g.blackChecksGiven
+        val threeCheckWinner = when {
+            g.variant == ChessVariant.THREE_CHECK && newWChecks >= 3 -> PieceColor.WHITE
+            g.variant == ChessVariant.THREE_CHECK && newBChecks >= 3 -> PieceColor.BLACK
+            else -> null
+        }
+        val antichessWinner = if (g.variant == ChessVariant.ANTICHESS) {
+            val moverCount = AntichessHelper.pieceCount(nextBoard, movedColor)
+            val oppCount = AntichessHelper.pieceCount(nextBoard, movedColor.opposite())
+            when {
+                moverCount == 0 -> movedColor
+                oppCount == 0 -> movedColor.opposite()
+                nextBoard.generateLegalMoves(nextBoard.sideToMove).isEmpty() -> nextBoard.sideToMove
+                else -> null
+            }
+        } else null
+
         val nextStatus = when {
             kothWinner == PieceColor.WHITE -> GameStatus.CHECKMATE_WHITE_WINS
             kothWinner == PieceColor.BLACK -> GameStatus.CHECKMATE_BLACK_WINS
+            threeCheckWinner == PieceColor.WHITE -> GameStatus.CHECKMATE_WHITE_WINS
+            threeCheckWinner == PieceColor.BLACK -> GameStatus.CHECKMATE_BLACK_WINS
+            antichessWinner == PieceColor.WHITE -> GameStatus.CHECKMATE_WHITE_WINS
+            antichessWinner == PieceColor.BLACK -> GameStatus.CHECKMATE_BLACK_WINS
             g.variant == ChessVariant.ATOMIC && nextBoard.findKing(PieceColor.WHITE) == null -> GameStatus.CHECKMATE_BLACK_WINS
             g.variant == ChessVariant.ATOMIC && nextBoard.findKing(PieceColor.BLACK) == null -> GameStatus.CHECKMATE_WHITE_WINS
             else -> nextBoard.evaluateStatus()
@@ -944,10 +1162,14 @@ class MonarchViewModel(
         val updatedSnapshots = g.boardSnapshots + nextBoard
         val updatedCapW = if (capturedPieceType != null && movedColor == PieceColor.WHITE) g.capturedByWhite + capturedPieceType else g.capturedByWhite
         val updatedCapB = if (capturedPieceType != null && movedColor == PieceColor.BLACK) g.capturedByBlack + capturedPieceType else g.capturedByBlack
+        val updatedPocketW = if (g.variant == ChessVariant.CRAZYHOUSE && capturedPieceType != null && movedColor == PieceColor.WHITE && capturedPieceType != PieceType.KING) g.whitePocket + capturedPieceType else g.whitePocket
+        val updatedPocketB = if (g.variant == ChessVariant.CRAZYHOUSE && capturedPieceType != null && movedColor == PieceColor.BLACK && capturedPieceType != PieceType.KING) g.blackPocket + capturedPieceType else g.blackPocket
 
         val (title, rawReason) = evaluateGameOverBanner(nextStatus, g.mode, g.playerColor)
         val reason = when {
             kothWinner != null -> "King of the Hill!"
+            threeCheckWinner != null -> "3-Check Victory!"
+            antichessWinner != null -> "Antichess Victory!"
             g.variant == ChessVariant.ATOMIC && nextStatus.isGameOver() && rawReason == "Checkmate" -> "Atomic blast!"
             else -> rawReason
         }
@@ -957,6 +1179,7 @@ class MonarchViewModel(
                 board = nextBoard,
                 status = nextStatus,
                 selectedSquare = null,
+                selectedPocketPiece = null,
                 legalMoves = emptyList(),
                 lastMove = move,
                 hintMove = null,
@@ -968,6 +1191,10 @@ class MonarchViewModel(
                 gameOverReason = reason,
                 capturedByWhite = updatedCapW,
                 capturedByBlack = updatedCapB,
+                whiteChecksGiven = newWChecks,
+                blackChecksGiven = newBChecks,
+                whitePocket = updatedPocketW,
+                blackPocket = updatedPocketB,
                 userArrows = emptyList()
             )
         }
@@ -1016,6 +1243,14 @@ class MonarchViewModel(
             if (g.mode != ActiveGameMode.ONLINE) {
                 recordMatchOutcome(resultStr, reason ?: "Completed")
             }
+            activeTournamentMatchId?.let { matchId ->
+                resolveTournamentMatch(matchId, resultStr == "WIN")
+            }
+            MonarchWidgetProvider.syncStats(
+                appContext,
+                currentProfile().rating.toInt(),
+                if (resultStr == "WIN") localPrefs.value.winStreak + 1 else 0
+            )
         } else {
             if (g.showEvalBar) refreshActiveEval()
             // Auto-execute queued premove when it becomes the player's turn after AI reply
@@ -1277,6 +1512,21 @@ class MonarchViewModel(
                         reviewSummary = summary,
                         reviewComputing = false
                     )
+                }
+                // Auto-save mistakes/blunders into spaced-repetition Blunder Deck
+                summary.mistakeDrills.take(5).forEach { drill ->
+                    val card = BlunderCard(
+                        id = "blunder_${System.currentTimeMillis()}_${drill.plyIndex}",
+                        fen = drill.boardBefore.toFen(),
+                        playedSan = drill.sanPlayed,
+                        bestMoveUci = drill.bestMove.toUci(),
+                        bestMoveSan = drill.bestMoveSan,
+                        motif = guessBlunderMotif(drill.boardBefore, drill.bestMove.toUci()),
+                        intervalDays = 1,
+                        nextReviewMs = System.currentTimeMillis(),
+                        streak = 0
+                    )
+                    preferencesManager.saveBlunderCard(card)
                 }
             }
         }
@@ -1726,7 +1976,9 @@ class MonarchViewModel(
     override fun onCleared() {
         super.onCleared()
         stopActiveGameJobs()
+        spectatorJob?.cancel()
         rushTimerJob?.cancel()
+        ambientAudioManager.release()
         soundManager.release()
     }
 }

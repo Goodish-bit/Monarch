@@ -44,6 +44,11 @@ import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Water
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Adjust
+import androidx.compose.material.icons.outlined.Speed
+import com.example.chess.AmbientLoop
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +99,10 @@ private fun iconForEffect(effect: CheckmateEffect): ImageVector = when (effect) 
     CheckmateEffect.GLITCH_DELETE -> Icons.Outlined.BugReport
     CheckmateEffect.PORTAL_DROP -> Icons.Outlined.BlurOn
     CheckmateEffect.CROWN_CRUSH -> Icons.Outlined.EmojiEvents
+    CheckmateEffect.TSUNAMI_WAVE -> Icons.Outlined.Water
+    CheckmateEffect.TORNADO_SPIN -> Icons.Outlined.Air
+    CheckmateEffect.ORBITAL_BEAM -> Icons.Outlined.Adjust
+    CheckmateEffect.KNIGHT_STAMPEDE -> Icons.Outlined.Speed
 }
 
 @Composable
@@ -114,6 +123,12 @@ fun CheckmateEffectCustomizerContent(
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     showExtendedControls: Boolean = false,
+    ambientLoop: AmbientLoop = AmbientLoop.OFF,
+    moveTrailsEnabled: Boolean = true,
+    pieceGlowAuras: Boolean = true,
+    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
+    onToggleMoveTrails: (Boolean) -> Unit = {},
+    onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -508,6 +523,35 @@ fun CheckmateEffectCustomizerContent(
                         label = { Text("Voice Callouts") }
                     )
                 }
+                item {
+                    FilterChip(
+                        selected = moveTrailsEnabled,
+                        onClick = { onToggleMoveTrails(!moveTrailsEnabled) },
+                        label = { Text("Move Trails") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = pieceGlowAuras,
+                        onClick = { onTogglePieceGlows(!pieceGlowAuras) },
+                        label = { Text("Piece Glows") }
+                    )
+                }
+            }
+
+            Text(
+                text = "AMBIENT LOOP",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.subtleText
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AmbientLoop.entries) { loop ->
+                    FilterChip(
+                        selected = loop == ambientLoop,
+                        onClick = { onSelectAmbientLoop(loop) },
+                        label = { Text(loop.displayName) }
+                    )
+                }
             }
         }
     }
@@ -530,6 +574,12 @@ fun CheckmateEffectCustomizerCard(
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
+    ambientLoop: AmbientLoop = AmbientLoop.OFF,
+    moveTrailsEnabled: Boolean = true,
+    pieceGlowAuras: Boolean = true,
+    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
+    onToggleMoveTrails: (Boolean) -> Unit = {},
+    onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -545,7 +595,7 @@ fun CheckmateEffectCustomizerCard(
                 Column {
                     Text("Board FX & Sound Studio", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "12 finishers · 4 sound packs · live atmospheres",
+                        text = "16 finishers · 4 sound packs · ambient loops",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )
@@ -568,6 +618,12 @@ fun CheckmateEffectCustomizerCard(
                 onSelectBoardTexture = onSelectBoardTexture,
                 onUpdateVisualSettings = onUpdateVisualSettings,
                 showExtendedControls = true,
+                ambientLoop = ambientLoop,
+                moveTrailsEnabled = moveTrailsEnabled,
+                pieceGlowAuras = pieceGlowAuras,
+                onSelectAmbientLoop = onSelectAmbientLoop,
+                onToggleMoveTrails = onToggleMoveTrails,
+                onTogglePieceGlows = onTogglePieceGlows,
                 onPreviewSound = onPreviewSound
             )
         }

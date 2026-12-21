@@ -379,10 +379,41 @@ enum class CheckmateEffect(
         dialogDelayMs = 1950L,
         accentColor = Color(0xFFFDE047),
         unlockLabel = "Win 2 games"
+    ),
+    TSUNAMI_WAVE(
+        displayName = "Tsunami",
+        subtitle = "Tidal wall sweeps the king off the board",
+        durationMs = 2400,
+        dialogDelayMs = 1900L,
+        accentColor = Color(0xFF0EA5E9)
+    ),
+    TORNADO_SPIN(
+        displayName = "Tornado",
+        subtitle = "Whirling funnel launches the king skyward",
+        durationMs = 2450,
+        dialogDelayMs = 1950L,
+        accentColor = Color(0xFFCBD5E1),
+        unlockLabel = "Win 1 game"
+    ),
+    ORBITAL_BEAM(
+        displayName = "Orbital Beam",
+        subtitle = "Satellite plasma laser vaporizes the square",
+        durationMs = 2400,
+        dialogDelayMs = 1900L,
+        accentColor = Color(0xFFEC4899),
+        unlockLabel = "Solve 3 puzzles"
+    ),
+    KNIGHT_STAMPEDE(
+        displayName = "Stampede",
+        subtitle = "Charging cavalry blasts straight across the rank",
+        durationMs = 2350,
+        dialogDelayMs = 1850L,
+        accentColor = Color(0xFFF59E0B),
+        unlockLabel = "Reach Level 3"
     );
 
     fun isUnlocked(stats: UnlockStats): Boolean = when (this) {
-        SLOW_TIME, SHATTER, UFO_ABDUCTION, SLICE, BURN -> true
+        SLOW_TIME, SHATTER, UFO_ABDUCTION, SLICE, BURN, TSUNAMI_WAVE -> true
         LIGHTNING -> stats.gamesPlayed >= 1
         ICE_FREEZE -> stats.puzzlesSolved >= 1
         BLACK_HOLE -> stats.wins >= 1 || stats.openingsCompleted >= 1
@@ -390,6 +421,9 @@ enum class CheckmateEffect(
         GLITCH_DELETE -> stats.lessonsCompleted >= 1
         PORTAL_DROP -> stats.endgamesCompleted >= 1
         CROWN_CRUSH -> stats.wins >= 2
+        TORNADO_SPIN -> stats.wins >= 1
+        ORBITAL_BEAM -> stats.puzzlesSolved >= 3
+        KNIGHT_STAMPEDE -> stats.level >= 3
     }
 
     companion object {

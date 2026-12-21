@@ -83,10 +83,13 @@ import com.example.data.SavedGame
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.chess.CheckmateEffect
+import com.example.chess.AmbientLoop
+import com.example.chess.OpeningStat
 import com.example.ui.components.AvatarWithFrame
 import com.example.ui.components.CheckmateEffectCustomizerCard
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
+import com.example.ui.components.HexColorStudioCard
 import com.example.ui.components.PersonalStatsCard
 import com.example.ui.components.PieceCustomizerCard
 import com.example.ui.components.ProfileFramePicker
@@ -145,6 +148,18 @@ fun CompeteScreen(
     onAnalyzeSavedGame: (SavedGame) -> Unit,
     onSignOut: () -> Unit,
     onNotify: (String) -> Unit,
+    ambientLoop: AmbientLoop = AmbientLoop.OFF,
+    moveTrailsEnabled: Boolean = true,
+    pieceGlowAuras: Boolean = true,
+    customHexEnabled: Boolean = false,
+    customLightHex: String = "#E2E8F0",
+    customDarkHex: String = "#1E293B",
+    openingStats: List<OpeningStat> = emptyList(),
+    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
+    onToggleMoveTrails: (Boolean) -> Unit = {},
+    onTogglePieceGlows: (Boolean) -> Unit = {},
+    onToggleCustomHex: (Boolean) -> Unit = {},
+    onUpdateCustomHex: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -302,8 +317,50 @@ fun CompeteScreen(
                 onSelectAtmosphere = onSelectAtmosphere,
                 onSelectBoardTexture = onSelectBoardTexture,
                 onUpdateVisualSettings = onUpdateVisualSettings,
+                ambientLoop = ambientLoop,
+                moveTrailsEnabled = moveTrailsEnabled,
+                pieceGlowAuras = pieceGlowAuras,
+                onSelectAmbientLoop = onSelectAmbientLoop,
+                onToggleMoveTrails = onToggleMoveTrails,
+                onTogglePieceGlows = onTogglePieceGlows,
                 onPreviewSound = onPreviewCheckmateSound
             )
+        }
+
+        // Custom Hex Board Studio
+        item {
+            HexColorStudioCard(
+                enabled = customHexEnabled,
+                lightHex = customLightHex,
+                darkHex = customDarkHex,
+                onToggleEnabled = onToggleCustomHex,
+                onUpdateColors = onUpdateCustomHex
+            )
+        }
+
+        // Opening Win/Loss Stats
+        if (openingStats.isNotEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Opening Stats", style = MaterialTheme.typography.titleLarge)
+                        openingStats.take(6).forEach { stat ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(stat.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = "${stat.wins}W ${stat.draws}D ${stat.losses}L · ${stat.winRatePct}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold),
+                                    color = if (stat.winRatePct >= 50) Color(0xFF34D399) else glass.subtleText
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Preferences (Dark Mode, Sound, Haptics, Notifications)

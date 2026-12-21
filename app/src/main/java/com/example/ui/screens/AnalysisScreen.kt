@@ -39,10 +39,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.FilterChip
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +97,19 @@ fun AnalysisScreen(
     var fenInput by remember { mutableStateOf("") }
     var showFenImport by remember { mutableStateOf(false) }
     var showMistakeDrill by remember { mutableStateOf(false) }
+    var autoPlaying by remember { mutableStateOf(false) }
+    var playbackSpeedMs by remember { mutableStateOf(900L) }
+
+    LaunchedEffect(autoPlaying, state.cursorIndex, state.moves.size, playbackSpeedMs) {
+        if (autoPlaying) {
+            if (state.cursorIndex < state.moves.size) {
+                delay(playbackSpeedMs)
+                onStepTo(state.cursorIndex + 1)
+            } else {
+                autoPlaying = false
+            }
+        }
+    }
 
     val exportPgn = remember(state.moves, state.gameLabel) {
         ChessBoard.buildPgn(
@@ -193,30 +211,73 @@ fun AnalysisScreen(
             )
         }
 
-        // Navigation controls
+        // Navigation controls & Match Replay Theater
         item {
-            GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { onStepTo(0) }, enabled = state.cursorIndex > 0) {
-                        Text("⏮", style = MaterialTheme.typography.titleMedium)
+            GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { autoPlaying = false; onStepTo(0) }, enabled = state.cursorIndex > 0) {
+                            Text("⏮", style = MaterialTheme.typography.titleMedium)
+                        }
+                        IconButton(onClick = { autoPlaying = false; onStepTo(state.cursorIndex - 1) }, enabled = state.cursorIndex > 0) {
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous move")
+                        }
+                        IconButton(
+                            onClick = {
+                                if (state.cursorIndex >= state.moves.size && state.moves.isNotEmpty()) onStepTo(0)
+                                autoPlaying = !autoPlaying
+                            },
+                            enabled = state.moves.isNotEmpty(),
+                            modifier = Modifier.testTag("replay_play_pause")
+                        ) {
+                            Icon(
+                                imageVector = if (autoPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                contentDescription = if (autoPlaying) "Pause replay" else "Play replay",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = "${state.cursorIndex}/${state.moves.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            color = glass.subtleText
+                        )
+                        IconButton(onClick = { autoPlaying = false; onStepTo(state.cursorIndex + 1) }, enabled = state.cursorIndex < state.moves.size) {
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next move")
+                        }
+                        IconButton(onClick = { autoPlaying = false; onStepTo(state.moves.size) }, enabled = state.cursorIndex < state.moves.size) {
+                            Text("⏭", style = MaterialTheme.typography.titleMedium)
+                        }
                     }
-                    IconButton(onClick = { onStepTo(state.cursorIndex - 1) }, enabled = state.cursorIndex > 0) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous move")
-                    }
-                    Text(
-                        text = "Move ${state.cursorIndex}/${state.moves.size}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = glass.subtleText
-                    )
-                    IconButton(onClick = { onStepTo(state.cursorIndex + 1) }, enabled = state.cursorIndex < state.moves.size) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next move")
-                    }
-                    IconButton(onClick = { onStepTo(state.moves.size) }, enabled = state.cursorIndex < state.moves.size) {
-                        Text("⏭", style = MaterialTheme.typography.titleMedium)
+
+                    if (state.moves.isNotEmpty()) {
+                        val firstBlunder = remember(state.moves) {
+                            state.moves.indexOfFirst { it.quality == com.example.chess.MoveQuality.BLUNDER || it.quality == com.example.chess.MoveQuality.MISTAKE }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(1400L to "0.5x", 900L to "1x", 450L to "2x").forEach { (ms, label) ->
+                                FilterChip(
+                                    selected = playbackSpeedMs == ms,
+                                    onClick = { playbackSpeedMs = ms },
+                                    label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (firstBlunder >= 0) {
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { autoPlaying = false; onStepTo(firstBlunder + 1) },
+                                    label = { Text("Key Moment", style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
                     }
                 }
             }

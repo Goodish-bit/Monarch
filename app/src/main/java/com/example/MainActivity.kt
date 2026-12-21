@@ -94,6 +94,9 @@ import com.example.ui.screens.CompeteScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.PlayHubScreen
 import com.example.ui.screens.PuzzlesScreen
+import com.example.ui.screens.SpectatorScreen
+import com.example.ui.screens.TournamentScreen
+import com.example.ui.screens.TrainingSuiteScreen
 import com.example.ui.theme.LocalGlassTokens
 import com.example.ui.theme.MonarchTheme
 import com.example.util.MoveNotificationManager
@@ -228,6 +231,9 @@ private fun AuthenticatedMonarchApp(
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val puzzleCoachState by viewModel.puzzleCoachState.collectAsStateWithLifecycle()
     val boardScanState by viewModel.boardScanState.collectAsStateWithLifecycle()
+    val tournamentBracket by viewModel.tournamentBracket.collectAsStateWithLifecycle()
+    val spectatedMatch by viewModel.spectatedMatch.collectAsStateWithLifecycle()
+    val spectatorError by viewModel.spectatorError.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
@@ -260,7 +266,14 @@ private fun AuthenticatedMonarchApp(
     var showClock by remember { mutableStateOf(false) }
     var showSandbox by remember { mutableStateOf(false) }
     var showAcademy by remember { mutableStateOf(false) }
+    var showTraining by remember { mutableStateOf(false) }
+    var showTournaments by remember { mutableStateOf(false) }
+    var showSpectator by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(localPrefs.ambientLoop, soundEnabled) {
+        viewModel.ambientAudioManager.setLoop(localPrefs.ambientLoop, soundEnabled)
+    }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
@@ -278,6 +291,9 @@ private fun AuthenticatedMonarchApp(
                 showClock -> "clock"
                 showSandbox -> "sandbox"
                 showAcademy -> "academy"
+                showTraining -> "training"
+                showTournaments -> "tournament"
+                showSpectator -> "spectate"
                 activeGame != null -> "game"
                 else -> "hub"
             }
@@ -370,7 +386,49 @@ private fun AuthenticatedMonarchApp(
                         onLessonCompleted = viewModel::recordLessonCompleted,
                         onEndgameCompleted = viewModel::recordEndgameCompleted,
                         onSaveCustomPuzzle = viewModel::saveCustomPuzzle,
+                        onStartSparring = { fen, label ->
+                            showAcademy = false
+                            viewModel.startEndgameSparring(fen, label)
+                        },
                         onBack = { showAcademy = false }
+                    )
+                } else if (mode == "training") {
+                    TrainingSuiteScreen(
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        survivalBestScore = localPrefs.survivalBestScore,
+                        coordBestScore = localPrefs.coordBestScore,
+                        blunderDeck = localPrefs.blunderDeck,
+                        repertoire = localPrefs.repertoire,
+                        onSaveSurvivalBest = viewModel::saveSurvivalBest,
+                        onSaveCoordBest = viewModel::saveCoordBest,
+                        onUpdateBlunderDeck = viewModel::updateBlunderDeck,
+                        onSaveRepertoire = viewModel::saveRepertoire,
+                        onSoundMove = { ok -> if (ok) viewModel.soundManager.playPuzzleSolved() else viewModel.soundManager.playPuzzleWrong() },
+                        onBack = { showTraining = false }
+                    )
+                } else if (mode == "tournament") {
+                    TournamentScreen(
+                        bracket = tournamentBracket,
+                        onCreateCup = viewModel::createTournament,
+                        onPlayMatch = { match ->
+                            showTournaments = false
+                            viewModel.playTournamentMatch(match)
+                        },
+                        onSimulateMyMatch = { match, won ->
+                            viewModel.resolveTournamentMatch(match.id, won)
+                        },
+                        onBack = { showTournaments = false }
+                    )
+                } else if (mode == "spectate") {
+                    SpectatorScreen(
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        match = spectatedMatch,
+                        errorMessage = spectatorError,
+                        onJoinSpectate = viewModel::observeSpectatorRoom,
+                        onStopSpectate = viewModel::stopSpectating,
+                        onBack = { showSpectator = false }
                     )
                 } else if (mode == "game" && game != null) {
                     GameScreen(
@@ -421,7 +479,13 @@ private fun AuthenticatedMonarchApp(
                             currentTab = MonarchTab.ANALYZE
                         },
                         onBack = viewModel::closeActiveGame,
-                        onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                        onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                        moveTrailsEnabled = localPrefs.moveTrailsEnabled,
+                        pieceGlowAuras = localPrefs.pieceGlowAuras,
+                        customHexEnabled = localPrefs.customHexEnabled,
+                        customLightHex = localPrefs.customLightHex,
+                        customDarkHex = localPrefs.customDarkHex,
+                        onSelectPocketPiece = viewModel::selectPocketPiece
                     )
                 } else {
                     LiquidAuroraBackground {
@@ -506,6 +570,15 @@ private fun AuthenticatedMonarchApp(
                                                 },
                                                 onOpenClock = {
                                                     showClock = true
+                                                },
+                                                onOpenTraining = {
+                                                    showTraining = true
+                                                },
+                                                onOpenTournaments = {
+                                                    showTournaments = true
+                                                },
+                                                onOpenSpectator = {
+                                                    showSpectator = true
                                                 }
                                             )
 
@@ -603,7 +676,19 @@ private fun AuthenticatedMonarchApp(
                                                         signOutUser(credentialManager, scope, onSignedOut)
                                                     }
                                                 },
-                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                                ambientLoop = localPrefs.ambientLoop,
+                                                moveTrailsEnabled = localPrefs.moveTrailsEnabled,
+                                                pieceGlowAuras = localPrefs.pieceGlowAuras,
+                                                customHexEnabled = localPrefs.customHexEnabled,
+                                                customLightHex = localPrefs.customLightHex,
+                                                customDarkHex = localPrefs.customDarkHex,
+                                                openingStats = localPrefs.openingStats,
+                                                onSelectAmbientLoop = viewModel::selectAmbientLoop,
+                                                onToggleMoveTrails = viewModel::setMoveTrailsEnabled,
+                                                onTogglePieceGlows = viewModel::setPieceGlowAuras,
+                                                onToggleCustomHex = viewModel::setCustomHexEnabled,
+                                                onUpdateCustomHex = viewModel::updateCustomHexColors
                                             )
                                         }
                                     }

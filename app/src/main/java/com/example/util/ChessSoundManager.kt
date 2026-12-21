@@ -150,6 +150,10 @@ class ChessSoundManager {
                 CheckmateEffect.GLITCH_DELETE -> vibrate(longArrayOf(0, 18, 22, 18, 18, 30, 20, 45), intArrayOf(0, 200, 0, 140, 0, 220, 0, 160))
                 CheckmateEffect.PORTAL_DROP -> vibrate(longArrayOf(0, 45, 35, 85, 30, 110), intArrayOf(0, 130, 0, 185, 0, 220))
                 CheckmateEffect.CROWN_CRUSH -> vibrate(longArrayOf(0, 120, 40, 65), intArrayOf(0, 255, 0, 175))
+                CheckmateEffect.TSUNAMI_WAVE -> vibrate(longArrayOf(0, 160, 35, 110), intArrayOf(0, 170, 0, 220))
+                CheckmateEffect.TORNADO_SPIN -> vibrate(longArrayOf(0, 40, 25, 50, 25, 60, 25, 80), intArrayOf(0, 140, 0, 170, 0, 200, 0, 230))
+                CheckmateEffect.ORBITAL_BEAM -> vibrate(longArrayOf(0, 90, 20, 190), intArrayOf(0, 210, 0, 255))
+                CheckmateEffect.KNIGHT_STAMPEDE -> vibrate(longArrayOf(0, 32, 32, 32, 32, 42, 32, 70), intArrayOf(0, 190, 0, 200, 0, 220, 0, 255))
             }
         }
         if (!enabled) return
@@ -216,6 +220,27 @@ class ChessSoundManager {
                 Tone(110.0, 210, 0.46, 52.0, noiseMix = 0.45),
                 Tone(880.0, 240, 0.26, 880.0),
                 Tone(1318.5, 280, 0.22, 1318.5)
+            )
+            CheckmateEffect.TSUNAMI_WAVE -> listOf(
+                Tone(240.0, 260, 0.36, 95.0, noiseMix = 0.88),
+                Tone(180.0, 320, 0.42, 68.0, noiseMix = 0.92),
+                Tone(92.0, 240, 0.30, 48.0, noiseMix = 0.72)
+            )
+            CheckmateEffect.TORNADO_SPIN -> listOf(
+                Tone(190.0, 220, 0.28, 520.0, noiseMix = 0.70, fmRate = 12.0, fmDepth = 45.0),
+                Tone(520.0, 260, 0.32, 780.0, noiseMix = 0.65, fmRate = 18.0, fmDepth = 60.0),
+                Tone(780.0, 180, 0.22, 260.0, noiseMix = 0.55)
+            )
+            CheckmateEffect.ORBITAL_BEAM -> listOf(
+                Tone(1180.0, 120, 0.30, 1480.0),
+                Tone(1640.0, 280, 0.46, 180.0, noiseMix = 0.68, fmRate = 32.0, fmDepth = 95.0),
+                Tone(82.0, 300, 0.42, 34.0, noiseMix = 0.45)
+            )
+            CheckmateEffect.KNIGHT_STAMPEDE -> listOf(
+                Tone(165.0, 70, 0.38, 105.0, noiseMix = 0.48),
+                Tone(175.0, 70, 0.40, 110.0, noiseMix = 0.48),
+                Tone(195.0, 80, 0.44, 115.0, noiseMix = 0.52),
+                Tone(220.0, 140, 0.48, 82.0, noiseMix = 0.62)
             )
         }
         playToneSequence(tones)

@@ -83,6 +83,11 @@ fun ChessBoardView(
     onDragMove: ((Square, Square) -> Unit)? = null,
     onDrawArrow: ((Square, Square) -> Unit)? = null,
     arrowDrawMode: Boolean = false,
+    moveTrailsEnabled: Boolean = false,
+    pieceGlowAuras: Boolean = false,
+    fogVisibleSquares: Set<Square>? = null,
+    customLightSquare: Color? = null,
+    customDarkSquare: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
@@ -283,7 +288,7 @@ fun ChessBoardView(
                     val bc = if (flipped) 7 - vc else vc
                     val sq = Square(br, bc)
                     val isLight = (br + bc) % 2 == 0
-                    val baseColor = if (isLight) theme.lightSquare else theme.darkSquare
+                    val baseColor = if (isLight) (customLightSquare ?: theme.lightSquare) else (customDarkSquare ?: theme.darkSquare)
                     val topLeft = Offset(vc * cellSize, vr * cellSize)
 
                     drawRect(
@@ -436,6 +441,8 @@ fun ChessBoardView(
                 for (bc in 0..7) {
                     val piece = board.get(br, bc) ?: continue
                     val sq = Square(br, bc)
+                    // Fog of War hides enemy pieces outside the viewer's vision
+                    if (fogVisibleSquares != null && sq !in fogVisibleSquares) continue
                     if (!arrowDrawMode && dragFromSquare == sq && dragPiece != null) continue
 
                     val targetVr = if (flipped) 7 - br else br
@@ -477,6 +484,20 @@ fun ChessBoardView(
                         continue
                     }
 
+                    // Optional rarity glow auras under King and Queen
+                    if (pieceGlowAuras && (piece.type == com.example.chess.PieceType.KING || piece.type == com.example.chess.PieceType.QUEEN)) {
+                        val auraColor = if (piece.type == com.example.chess.PieceType.KING) Color(0xFFFBBF24) else Color(0xFFA78BFA)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(auraColor.copy(alpha = 0.34f * winnerGlow), Color.Transparent),
+                                center = restOffset + Offset(cellSize * 0.5f, cellSize * 0.58f),
+                                radius = cellSize * 0.56f
+                            ),
+                            radius = cellSize * 0.56f,
+                            center = restOffset + Offset(cellSize * 0.5f, cellSize * 0.58f)
+                        )
+                    }
+
                     if (isCheckmate && sq == matedKingSquare) {
                         drawMatedKingWithEffect(
                             piece = piece,
@@ -493,6 +514,46 @@ fun ChessBoardView(
                         drawChessPiece(piece, cellSize, pieceCustomization)
                     }
                 }
+            }
+
+            // Fog of War shrouds hidden squares
+            if (fogVisibleSquares != null) {
+                for (vr in 0..7) {
+                    for (vc in 0..7) {
+                        val br = if (flipped) 7 - vr else vr
+                        val bc = if (flipped) 7 - vc else vc
+                        val sq = Square(br, bc)
+                        if (sq !in fogVisibleSquares) {
+                            drawRect(
+                                color = Color(0xE807090F),
+                                topLeft = Offset(vc * cellSize, vr * cellSize),
+                                size = Size(cellSize, cellSize)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Glowing move ribbon trail on normal moves when enabled
+            if (moveTrailsEnabled && lastMove != null && slideProgress.value < 1f && !isCheckmate) {
+                val p = slideProgress.value
+                val fromVr = if (flipped) 7 - lastMove.from.row else lastMove.from.row
+                val fromVc = if (flipped) 7 - lastMove.from.col else lastMove.from.col
+                val toVr = if (flipped) 7 - lastMove.to.row else lastMove.to.row
+                val toVc = if (flipped) 7 - lastMove.to.col else lastMove.to.col
+                val startC = Offset((fromVc + 0.5f) * cellSize, (fromVr + 0.5f) * cellSize)
+                val currC = Offset((fromVc + (toVc - fromVc) * p + 0.5f) * cellSize, (fromVr + (toVr - fromVr) * p + 0.5f) * cellSize)
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, theme.accent.copy(alpha = 0.55f), Color.White.copy(alpha = 0.72f)),
+                        start = startC,
+                        end = currC
+                    ),
+                    start = startC,
+                    end = currC,
+                    strokeWidth = cellSize * 0.20f * (1f - p * 0.3f),
+                    cap = StrokeCap.Round
+                )
             }
 
             // Slow-motion cyan trail behind the winning piece during SLOW_TIME checkmate

@@ -17,6 +17,10 @@ import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.ProfileFrame
 import com.example.chess.PuzzleLibrary
+import com.example.chess.AmbientLoop
+import com.example.chess.BlunderCard
+import com.example.chess.OpeningStat
+import com.example.chess.RepertoireNode
 import com.example.chess.SoundPack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -59,7 +63,19 @@ data class LocalPrefs(
     val h2hWins: Int = 0,
     val h2hLosses: Int = 0,
     val eloHistory: List<Int> = listOf(1200),
-    val customPuzzles: List<String> = emptyList()
+    val customPuzzles: List<String> = emptyList(),
+    // Monarch 3.0 additions
+    val ambientLoop: AmbientLoop = AmbientLoop.OFF,
+    val moveTrailsEnabled: Boolean = true,
+    val pieceGlowAuras: Boolean = true,
+    val customHexEnabled: Boolean = false,
+    val customLightHex: String = "#E2E8F0",
+    val customDarkHex: String = "#1E293B",
+    val survivalBestScore: Int = 0,
+    val coordBestScore: Int = 0,
+    val blunderDeck: List<BlunderCard> = emptyList(),
+    val repertoire: List<RepertoireNode> = RepertoireNode.DEFAULTS,
+    val openingStats: List<OpeningStat> = emptyList()
 )
 
 class PreferencesManager(private val context: Context) {
@@ -108,6 +124,18 @@ class PreferencesManager(private val context: Context) {
     private val keyH2hLosses = intPreferencesKey("h2h_losses")
     private val keyEloHistory = stringPreferencesKey("elo_history_csv")
     private val keyCustomPuzzles = stringPreferencesKey("custom_puzzles_list")
+    // Monarch 3.0 keys
+    private val keyAmbientLoop = stringPreferencesKey("ambient_loop")
+    private val keyMoveTrails = booleanPreferencesKey("move_trails_enabled")
+    private val keyPieceGlows = booleanPreferencesKey("piece_glow_auras")
+    private val keyCustomHexEnabled = booleanPreferencesKey("custom_hex_enabled")
+    private val keyCustomLightHex = stringPreferencesKey("custom_light_hex")
+    private val keyCustomDarkHex = stringPreferencesKey("custom_dark_hex")
+    private val keySurvivalBest = intPreferencesKey("survival_best_score")
+    private val keyCoordBest = intPreferencesKey("coord_best_score")
+    private val keyBlunderDeck = stringPreferencesKey("blunder_deck_data")
+    private val keyRepertoire = stringPreferencesKey("repertoire_data")
+    private val keyOpeningStats = stringPreferencesKey("opening_stats_data")
 
     val prefsFlow: Flow<LocalPrefs> = context.monarchDataStore.data.map { prefs ->
         val today = PuzzleLibrary.todayKey()
@@ -170,7 +198,28 @@ class PreferencesManager(private val context: Context) {
             h2hWins = prefs[keyH2hWins] ?: 0,
             h2hLosses = prefs[keyH2hLosses] ?: 0,
             eloHistory = eloList,
-            customPuzzles = savedPuzzles
+            customPuzzles = savedPuzzles,
+            ambientLoop = AmbientLoop.fromNameSafe(prefs[keyAmbientLoop] ?: AmbientLoop.OFF.name),
+            moveTrailsEnabled = prefs[keyMoveTrails] ?: true,
+            pieceGlowAuras = prefs[keyPieceGlows] ?: true,
+            customHexEnabled = prefs[keyCustomHexEnabled] ?: false,
+            customLightHex = prefs[keyCustomLightHex] ?: "#E2E8F0",
+            customDarkHex = prefs[keyCustomDarkHex] ?: "#1E293B",
+            survivalBestScore = prefs[keySurvivalBest] ?: 0,
+            coordBestScore = prefs[keyCoordBest] ?: 0,
+            blunderDeck = prefs[keyBlunderDeck]
+                ?.split("||")
+                ?.mapNotNull { BlunderCard.decode(it) }
+                ?: emptyList(),
+            repertoire = prefs[keyRepertoire]
+                ?.split("||")
+                ?.mapNotNull { RepertoireNode.decode(it) }
+                ?.takeIf { it.isNotEmpty() }
+                ?: RepertoireNode.DEFAULTS,
+            openingStats = prefs[keyOpeningStats]
+                ?.split("||")
+                ?.mapNotNull { OpeningStat.decode(it) }
+                ?: emptyList()
         )
     }
 
@@ -195,7 +244,13 @@ class PreferencesManager(private val context: Context) {
         voiceCallouts: Boolean? = null,
         soundEnabled: Boolean? = null,
         hapticsEnabled: Boolean? = null,
-        notificationsEnabled: Boolean? = null
+        notificationsEnabled: Boolean? = null,
+        ambientLoop: AmbientLoop? = null,
+        moveTrailsEnabled: Boolean? = null,
+        pieceGlowAuras: Boolean? = null,
+        customHexEnabled: Boolean? = null,
+        customLightHex: String? = null,
+        customDarkHex: String? = null
     ) {
         context.monarchDataStore.edit { prefs ->
             darkMode?.let { prefs[keyDarkMode] = it }
@@ -219,6 +274,12 @@ class PreferencesManager(private val context: Context) {
             soundEnabled?.let { prefs[keySound] = it }
             hapticsEnabled?.let { prefs[keyHaptics] = it }
             notificationsEnabled?.let { prefs[keyNotifications] = it }
+            ambientLoop?.let { prefs[keyAmbientLoop] = it.name }
+            moveTrailsEnabled?.let { prefs[keyMoveTrails] = it }
+            pieceGlowAuras?.let { prefs[keyPieceGlows] = it }
+            customHexEnabled?.let { prefs[keyCustomHexEnabled] = it }
+            customLightHex?.let { prefs[keyCustomLightHex] = it }
+            customDarkHex?.let { prefs[keyCustomDarkHex] = it }
         }
     }
 
@@ -334,6 +395,55 @@ class PreferencesManager(private val context: Context) {
         context.monarchDataStore.edit { prefs ->
             prefs[keyH2hWins] = 0
             prefs[keyH2hLosses] = 0
+        }
+    }
+
+    suspend fun recordSurvivalBest(score: Int) {
+        context.monarchDataStore.edit { prefs ->
+            if (score > (prefs[keySurvivalBest] ?: 0)) prefs[keySurvivalBest] = score
+        }
+    }
+
+    suspend fun recordCoordBest(score: Int) {
+        context.monarchDataStore.edit { prefs ->
+            if (score > (prefs[keyCoordBest] ?: 0)) prefs[keyCoordBest] = score
+        }
+    }
+
+    suspend fun saveBlunderCard(card: BlunderCard) {
+        context.monarchDataStore.edit { prefs ->
+            val current = prefs[keyBlunderDeck]?.split("||")?.mapNotNull { BlunderCard.decode(it) }?.toMutableList() ?: mutableListOf()
+            current.removeAll { it.id == card.id || it.fen == card.fen }
+            current.add(0, card)
+            prefs[keyBlunderDeck] = current.take(40).joinToString("||") { it.encode() }
+        }
+    }
+
+    suspend fun saveBlunderDeck(cards: List<BlunderCard>) {
+        context.monarchDataStore.edit { prefs ->
+            prefs[keyBlunderDeck] = cards.take(40).joinToString("||") { it.encode() }
+        }
+    }
+
+    suspend fun saveRepertoire(nodes: List<RepertoireNode>) {
+        context.monarchDataStore.edit { prefs ->
+            prefs[keyRepertoire] = nodes.take(30).joinToString("||") { it.encode() }
+        }
+    }
+
+    suspend fun recordOpeningResult(openingName: String, result: Int /* 1 win, 0 draw, -1 loss */) {
+        if (openingName.isBlank()) return
+        context.monarchDataStore.edit { prefs ->
+            val current = prefs[keyOpeningStats]?.split("||")?.mapNotNull { OpeningStat.decode(it) }?.toMutableList() ?: mutableListOf()
+            val idx = current.indexOfFirst { it.name.equals(openingName, ignoreCase = true) }
+            val existing = if (idx >= 0) current[idx] else OpeningStat(openingName)
+            val updated = when {
+                result > 0 -> existing.copy(wins = existing.wins + 1)
+                result < 0 -> existing.copy(losses = existing.losses + 1)
+                else -> existing.copy(draws = existing.draws + 1)
+            }
+            if (idx >= 0) current[idx] = updated else current.add(0, updated)
+            prefs[keyOpeningStats] = current.take(20).joinToString("||") { it.encode() }
         }
     }
 }
