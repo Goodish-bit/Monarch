@@ -95,6 +95,7 @@ import com.example.util.MoveNotificationManager
 import com.example.util.configureAppCheck
 import com.example.viewmodel.MonarchViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -130,6 +131,37 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MonarchAppRoot() {
+    val context = LocalContext.current
+    val isFirebaseConfigured = remember(context) {
+        FirebaseApp.getApps(context).isNotEmpty()
+    }
+    if (!isFirebaseConfigured) {
+        MonarchTheme(darkTheme = true) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Firebase config missing",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "This build is missing app/google-services.json. Add it as a GitHub Actions secret named GOOGLE_SERVICES_JSON and re-run the Build Android APK workflow to enable sign-in, multiplayer, and cloud features.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        return
+    }
+
     var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
