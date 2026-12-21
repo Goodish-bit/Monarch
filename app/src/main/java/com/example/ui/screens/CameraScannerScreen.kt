@@ -109,6 +109,7 @@ import com.example.ui.components.drawChessPiece
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.PgnExporter
+import com.example.util.getLocalAppCheckDebugToken
 
 private const val TAG = "CameraScannerScreen"
 
@@ -314,9 +315,18 @@ fun CameraScannerScreen(
                 }
 
                 is BoardScanUiState.Error -> {
+                    val isAppCheckError = scanState.message.contains("App Check", ignoreCase = true)
+                    val localDebugToken = remember(isAppCheckError) {
+                        if (isAppCheckError) getLocalAppCheckDebugToken(context) else null
+                    }
                     ScanErrorContent(
                         message = scanState.message,
                         bitmap = capturedBitmap,
+                        appCheckDebugToken = localDebugToken,
+                        onCopyDebugToken = { token ->
+                            PgnExporter.copyToClipboard(context, "App Check Debug Token", token)
+                            onNotify("Debug token copied! Add it in Firebase App Check.")
+                        },
                         onRetry = {
                             val bmp = capturedBitmap
                             if (bmp != null && !offlineMode) {
@@ -918,6 +928,8 @@ private fun ScanResultContent(
 private fun ScanErrorContent(
     message: String,
     bitmap: Bitmap?,
+    appCheckDebugToken: String? = null,
+    onCopyDebugToken: (String) -> Unit = {},
     onRetry: () -> Unit,
     onScanAgain: () -> Unit,
     onPickAnother: () -> Unit
@@ -926,6 +938,7 @@ private fun ScanErrorContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -949,6 +962,42 @@ private fun ScanErrorContent(
             color = glass.subtleText,
             textAlign = TextAlign.Center
         )
+        if (!appCheckDebugToken.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF16161B))
+                    .border(1.dp, Color(0xFF26262E), RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                GlassBadge(text = "PHONE DEBUG TOKEN", color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    text = "Register this phone's token in Firebase Console → App Check → Apps → Monarch (⋮) → Manage debug tokens, then tap Retry.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.subtleText,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = appCheckDebugToken,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                OutlinedButton(
+                    onClick = { onCopyDebugToken(appCheckDebugToken) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("copy_debug_token_button")
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Copy Debug Token")
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(22.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
