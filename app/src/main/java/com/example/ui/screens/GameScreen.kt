@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FlipCameraAndroid
 import androidx.compose.material.icons.outlined.Handshake
@@ -70,10 +71,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.chess.BoardAtmosphere
+import com.example.chess.BoardTexture
 import com.example.chess.BoardTheme
+import com.example.chess.BoardVisualSettings
 import com.example.chess.CaptureEffect
+import com.example.chess.ChessVariant
 import com.example.chess.GameStatus
 import com.example.chess.CheckmateEffect
+import com.example.chess.OddsMode
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
@@ -81,6 +87,7 @@ import com.example.chess.PiecePreset
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.PieceType
+import com.example.chess.SoundPack
 import com.example.chess.Square
 import com.example.chess.UnlockStats
 import com.example.ui.components.CheckmateEffectCustomizerContent
@@ -94,6 +101,7 @@ import com.example.ui.components.drawChessPiece
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.PgnExporter
+import com.example.util.VictoryCardSharer
 import com.example.viewmodel.ActiveGameMode
 import com.example.viewmodel.ActiveGameState
 import java.util.Locale
@@ -109,9 +117,18 @@ fun GameScreen(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    soundPack: SoundPack = SoundPack.WOOD,
+    atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
+    boardTexture: BoardTexture = BoardTexture.NONE,
+    visualSettings: BoardVisualSettings = BoardVisualSettings(),
+    h2hWins: Int = 0,
+    h2hLosses: Int = 0,
     unlockStats: UnlockStats = UnlockStats(),
     soundEnabled: Boolean,
     onSquareTap: (Square) -> Unit,
+    onDragMove: (Square, Square) -> Unit = { _, _ -> },
+    onDrawArrow: (Square, Square) -> Unit = { _, _ -> },
+    onQuickReaction: (String) -> Unit = {},
     onSelectPromotion: (PieceType) -> Unit,
     onDismissPromotion: () -> Unit,
     onUndo: () -> Unit,
@@ -128,6 +145,10 @@ fun GameScreen(
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectSoundPack: (SoundPack) -> Unit = {},
+    onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
+    onSelectBoardTexture: (BoardTexture) -> Unit = {},
+    onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
@@ -140,6 +161,7 @@ fun GameScreen(
     val glass = LocalGlassTokens.current
     var showResignDialog by remember { mutableStateOf(false) }
     var showStyleSheet by remember { mutableStateOf(false) }
+    var arrowDrawMode by remember { mutableStateOf(false) }
 
     val topColor = if (game.flipped) PieceColor.WHITE else PieceColor.BLACK
     val bottomColor = topColor.opposite()
@@ -195,7 +217,12 @@ fun GameScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = if (game.thinking) "Thinking…" else game.timeControl.label,
+                                text = buildString {
+                                    append(if (game.thinking) "Thinking…" else game.timeControl.label)
+                                    if (game.variant != ChessVariant.STANDARD) append(" · ${game.variant.badge}")
+                                    if (game.oddsMode != OddsMode.STANDARD) append(" · ${game.oddsMode.displayName}")
+                                    if (game.mode != ActiveGameMode.ONLINE) append(" · H2H $h2hWins-$h2hLosses")
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (game.thinking) MaterialTheme.colorScheme.primary else glass.subtleText
                             )
@@ -269,11 +296,27 @@ fun GameScreen(
                         active = topActive,
                         thinking = game.thinking && !topIsMe,
                         materialAdvantage = if (topColor == PieceColor.WHITE) materialDiff else -materialDiff,
+                        capturedPieces = if (topColor == PieceColor.WHITE) game.capturedByWhite else game.capturedByBlack,
+                        capturedPieceColor = topColor.opposite(),
+                        pieceCustomization = pieceCustomization,
                         showClock = game.timeControl.initialMs < 86_000_000L
                     )
 
                     AnimatedVisibility(visible = game.showEvalBar) {
                         HorizontalEvalBar(evaluation = game.liveEval)
+                    }
+                }
+
+                // Quick Reaction Floating Pill
+                AnimatedVisibility(visible = game.reactionMessage != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassBadge(
+                            text = game.reactionMessage.orEmpty(),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                 }
 
@@ -284,14 +327,21 @@ fun GameScreen(
                     pieceCustomization = pieceCustomization,
                     checkmateEffect = checkmateEffect,
                     captureEffect = captureEffect,
+                    atmosphere = atmosphere,
+                    boardTexture = boardTexture,
+                    visualSettings = visualSettings,
                     premove = game.premove,
                     selectedSquare = game.selectedSquare,
                     legalMoves = game.legalMoves,
                     lastMove = game.lastMove,
                     hintMoveArrow = game.hintMove,
+                    userArrows = game.userArrows,
                     flipped = game.flipped,
                     interactive = game.gameOverTitle == null,
                     onSquareTap = onSquareTap,
+                    onDragMove = onDragMove,
+                    onDrawArrow = onDrawArrow,
+                    arrowDrawMode = arrowDrawMode,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (game.premove != null) {
@@ -309,8 +359,31 @@ fun GameScreen(
                     active = bottomActive,
                     thinking = false,
                     materialAdvantage = if (bottomColor == PieceColor.WHITE) materialDiff else -materialDiff,
+                    capturedPieces = if (bottomColor == PieceColor.WHITE) game.capturedByWhite else game.capturedByBlack,
+                    capturedPieceColor = bottomColor.opposite(),
+                    pieceCustomization = pieceCustomization,
                     showClock = game.timeControl.initialMs < 86_000_000L
                 )
+
+                // Quick Reaction Chips
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val reactions = listOf("GG!", "Nice move!", "Oops!", "Well played!")
+                    itemsIndexed(reactions) { _, msg ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF141417))
+                                .border(1.dp, Color(0xFF27272A), RoundedCornerShape(10.dp))
+                                .clickable { onQuickReaction(msg) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(msg, style = MaterialTheme.typography.labelSmall, color = Color(0xFFE4E4E7))
+                        }
+                    }
+                }
 
                 // SAN Move Ticker Strip
                 if (game.history.isNotEmpty()) {
@@ -357,6 +430,13 @@ fun GameScreen(
                                 onNotify("PGN copied to clipboard.")
                             }, "game_copy_pgn_button")
                         }
+                        ToolbarAction(
+                            icon = Icons.Outlined.Draw,
+                            label = if (arrowDrawMode) "Arrow ON" else "Arrow",
+                            onClick = { arrowDrawMode = !arrowDrawMode },
+                            tag = "game_arrow_toggle",
+                            tint = if (arrowDrawMode) Color(0xFFFBBF24) else MaterialTheme.colorScheme.onSurface
+                        )
                         ToolbarAction(Icons.Outlined.Share, "PGN", {
                             val pgn = game.buildPgn(playerName)
                             PgnExporter.sharePgn(context, "Monarch Chess PGN", pgn)
@@ -514,9 +594,18 @@ fun GameScreen(
                     pieceCustomization = pieceCustomization,
                     selectedEffect = checkmateEffect,
                     captureEffect = captureEffect,
+                    soundPack = soundPack,
+                    atmosphere = atmosphere,
+                    boardTexture = boardTexture,
+                    visualSettings = visualSettings,
                     unlockStats = unlockStats,
                     onSelectEffect = onSelectCheckmateEffect,
                     onSelectCaptureEffect = onSelectCaptureEffect,
+                    onSelectSoundPack = onSelectSoundPack,
+                    onSelectAtmosphere = onSelectAtmosphere,
+                    onSelectBoardTexture = onSelectBoardTexture,
+                    onUpdateVisualSettings = onUpdateVisualSettings,
+                    showExtendedControls = true,
                     onPreviewSound = onPreviewCheckmateSound
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -632,6 +721,26 @@ fun GameScreen(
                         }
                     }
 
+                    OutlinedButton(
+                        onClick = {
+                            VictoryCardSharer.shareVictoryCard(
+                                context = context,
+                                board = game.board,
+                                boardTheme = boardTheme,
+                                finisher = checkmateEffect,
+                                title = game.gameOverTitle,
+                                subtitle = game.gameOverReason ?: "Completed",
+                                moveCount = (game.history.size + 1) / 2
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share Victory Card")
+                    }
+
                     Button(
                         onClick = onAnalyze,
                         shape = RoundedCornerShape(12.dp),
@@ -668,6 +777,9 @@ private fun PlayerClockHeader(
     active: Boolean,
     thinking: Boolean,
     materialAdvantage: Int,
+    capturedPieces: List<PieceType> = emptyList(),
+    capturedPieceColor: PieceColor = PieceColor.BLACK,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     showClock: Boolean
 ) {
     val glass = LocalGlassTokens.current
@@ -712,11 +824,21 @@ private fun PlayerClockHeader(
                         )
                     }
                 }
-                Text(
-                    text = if (thinking) "Calculating move…" else "$rating Elo",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                    color = if (thinking) MaterialTheme.colorScheme.primary else glass.subtleText
-                )
+                if (capturedPieces.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
+                        capturedPieces.sortedByDescending { it.value }.take(12).forEach { pt ->
+                            Canvas(modifier = Modifier.size(14.dp)) {
+                                drawChessPiece(Piece(pt, capturedPieceColor), size.minDimension, pieceCustomization)
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = if (thinking) "Calculating move…" else "$rating Elo",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = if (thinking) MaterialTheme.colorScheme.primary else glass.subtleText
+                    )
+                }
             }
         }
 

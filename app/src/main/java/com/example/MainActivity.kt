@@ -85,8 +85,11 @@ import com.example.data.UiState
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.LiquidAuroraBackground
+import com.example.ui.screens.AcademyHubScreen
 import com.example.ui.screens.AnalysisScreen
 import com.example.ui.screens.CameraScannerScreen
+import com.example.ui.screens.CheckmateSandboxScreen
+import com.example.ui.screens.ChessClockScreen
 import com.example.ui.screens.CompeteScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.PlayHubScreen
@@ -237,7 +240,15 @@ private fun AuthenticatedMonarchApp(
         gamesPlayed = maxOf(localPrefs.localGamesPlayed, ((profile?.wins ?: 0) + (profile?.losses ?: 0) + (profile?.draws ?: 0)).toInt()),
         wins = maxOf(localPrefs.localWins, (profile?.wins ?: 0).toInt()),
         puzzlesSolved = maxOf(localPrefs.localPuzzlesSolved, (profile?.puzzlesSolved ?: 0).toInt()),
-        openingsCompleted = localPrefs.localOpeningsCompleted
+        openingsCompleted = localPrefs.localOpeningsCompleted,
+        xp = localPrefs.xp,
+        bossStage = localPrefs.bossStage,
+        lessonsCompleted = localPrefs.lessonsCompleted,
+        endgamesCompleted = localPrefs.endgamesCompleted,
+        capturesTotal = localPrefs.capturesTotal,
+        winStreak = localPrefs.winStreak,
+        bestWinStreak = localPrefs.bestWinStreak,
+        fastestMateMoves = localPrefs.fastestMateMoves
     )
     val soundEnabled = profile?.soundEnabled ?: localPrefs.soundEnabled
     val hapticsEnabled = profile?.hapticsEnabled ?: localPrefs.hapticsEnabled
@@ -246,6 +257,9 @@ private fun AuthenticatedMonarchApp(
     var currentTab by remember { mutableStateOf(MonarchTab.PLAY) }
     var showCameraScanner by remember { mutableStateOf(false) }
     var showOpenings by remember { mutableStateOf(false) }
+    var showClock by remember { mutableStateOf(false) }
+    var showSandbox by remember { mutableStateOf(false) }
+    var showAcademy by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(toastMessage) {
@@ -261,6 +275,9 @@ private fun AuthenticatedMonarchApp(
             val overlayMode = when {
                 showCameraScanner -> "camera"
                 showOpenings -> "openings"
+                showClock -> "clock"
+                showSandbox -> "sandbox"
+                showAcademy -> "academy"
                 activeGame != null -> "game"
                 else -> "hub"
             }
@@ -312,6 +329,49 @@ private fun AuthenticatedMonarchApp(
                         onSolvedSound = { viewModel.soundManager.playPuzzleSolved() },
                         onBack = { showOpenings = false }
                     )
+                } else if (mode == "clock") {
+                    ChessClockScreen(
+                        onTickSound = { viewModel.soundManager.playClockTick() },
+                        onBack = { showClock = false }
+                    )
+                } else if (mode == "sandbox") {
+                    CheckmateSandboxScreen(
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        equippedEffect = checkmateEffect,
+                        captureEffect = captureEffect,
+                        atmosphere = localPrefs.atmosphere,
+                        boardTexture = localPrefs.boardTexture,
+                        visualSettings = localPrefs.visualSettings,
+                        unlockStats = unlockStats,
+                        onSelectEffect = viewModel::setCheckmateEffect,
+                        onPreviewSound = viewModel::previewCheckmateSound,
+                        onBack = { showSandbox = false }
+                    )
+                } else if (mode == "academy") {
+                    AcademyHubScreen(
+                        bossStage = localPrefs.bossStage,
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        checkmateEffect = checkmateEffect,
+                        captureEffect = captureEffect,
+                        atmosphere = localPrefs.atmosphere,
+                        boardTexture = localPrefs.boardTexture,
+                        visualSettings = localPrefs.visualSettings,
+                        customPuzzles = localPrefs.customPuzzles,
+                        onPlayBoss = { bot, idx ->
+                            showAcademy = false
+                            viewModel.startAiGame(
+                                difficulty = bot.difficulty,
+                                bot = bot,
+                                bossIndex = idx
+                            )
+                        },
+                        onLessonCompleted = viewModel::recordLessonCompleted,
+                        onEndgameCompleted = viewModel::recordEndgameCompleted,
+                        onSaveCustomPuzzle = viewModel::saveCustomPuzzle,
+                        onBack = { showAcademy = false }
+                    )
                 } else if (mode == "game" && game != null) {
                     GameScreen(
                         game = game,
@@ -321,9 +381,18 @@ private fun AuthenticatedMonarchApp(
                         pieceCustomization = pieceCustomization,
                         checkmateEffect = checkmateEffect,
                         captureEffect = captureEffect,
+                        soundPack = localPrefs.soundPack,
+                        atmosphere = localPrefs.atmosphere,
+                        boardTexture = localPrefs.boardTexture,
+                        visualSettings = localPrefs.visualSettings,
+                        h2hWins = localPrefs.h2hWins,
+                        h2hLosses = localPrefs.h2hLosses,
                         unlockStats = unlockStats,
                         soundEnabled = soundEnabled,
                         onSquareTap = viewModel::onActiveSquareTap,
+                        onDragMove = viewModel::movePieceByDrag,
+                        onDrawArrow = viewModel::toggleUserArrow,
+                        onQuickReaction = viewModel::sendQuickReaction,
                         onSelectPromotion = viewModel::selectPromotion,
                         onDismissPromotion = viewModel::dismissPromotion,
                         onUndo = viewModel::undoMove,
@@ -340,6 +409,10 @@ private fun AuthenticatedMonarchApp(
                         onSelectDarkTint = viewModel::setDarkPieceTint,
                         onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                         onSelectCaptureEffect = viewModel::setCaptureEffect,
+                        onSelectSoundPack = viewModel::setSoundPack,
+                        onSelectAtmosphere = viewModel::setAtmosphere,
+                        onSelectBoardTexture = viewModel::setBoardTexture,
+                        onUpdateVisualSettings = viewModel::updateVisualSettings,
                         onPreviewCheckmateSound = viewModel::previewCheckmateSound,
                         onRematch = viewModel::rematchActiveGame,
                         onAnalyze = {
@@ -405,8 +478,12 @@ private fun AuthenticatedMonarchApp(
                                                 myMatchesState = myMatchesState,
                                                 openLobbyState = openLobbyState,
                                                 pieceCustomization = pieceCustomization,
-                                                onPlayAi = viewModel::startAiGame,
-                                                onPlayPassAndPlay = viewModel::startPassAndPlay,
+                                                onPlayAi = { diff, bot, color, tc, variant, odds ->
+                                                    viewModel.startAiGame(diff, bot, color, tc, variant, odds)
+                                                },
+                                                onPlayPassAndPlay = { tc, color, variant, odds ->
+                                                    viewModel.startPassAndPlay(tc, color, variant, odds)
+                                                },
                                                 onCreateOnline = viewModel::createOnlineGame,
                                                 onJoinOnline = viewModel::joinOnlineGame,
                                                 onOpenOnlineMatch = viewModel::openOnlineMatch,
@@ -420,6 +497,15 @@ private fun AuthenticatedMonarchApp(
                                                 },
                                                 onOpenOpenings = {
                                                     showOpenings = true
+                                                },
+                                                onOpenAcademy = {
+                                                    showAcademy = true
+                                                },
+                                                onOpenSandbox = {
+                                                    showSandbox = true
+                                                },
+                                                onOpenClock = {
+                                                    showClock = true
                                                 }
                                             )
 
@@ -471,6 +557,19 @@ private fun AuthenticatedMonarchApp(
                                                 pieceCustomization = pieceCustomization,
                                                 checkmateEffect = checkmateEffect,
                                                 captureEffect = captureEffect,
+                                                soundPack = localPrefs.soundPack,
+                                                atmosphere = localPrefs.atmosphere,
+                                                boardTexture = localPrefs.boardTexture,
+                                                profileFrame = localPrefs.profileFrame,
+                                                visualSettings = localPrefs.visualSettings,
+                                                gamesToday = localPrefs.gamesToday,
+                                                puzzlesToday = localPrefs.puzzlesToday,
+                                                capturesToday = localPrefs.capturesToday,
+                                                eloHistory = localPrefs.eloHistory,
+                                                whiteWins = localPrefs.whiteWins,
+                                                whiteGames = localPrefs.whiteGames,
+                                                blackWins = localPrefs.blackWins,
+                                                blackGames = localPrefs.blackGames,
                                                 unlockStats = unlockStats,
                                                 soundEnabled = soundEnabled,
                                                 hapticsEnabled = hapticsEnabled,
@@ -483,6 +582,11 @@ private fun AuthenticatedMonarchApp(
                                                 onSelectDarkTint = viewModel::setDarkPieceTint,
                                                 onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                                                 onSelectCaptureEffect = viewModel::setCaptureEffect,
+                                                onSelectSoundPack = viewModel::setSoundPack,
+                                                onSelectAtmosphere = viewModel::setAtmosphere,
+                                                onSelectBoardTexture = viewModel::setBoardTexture,
+                                                onSelectProfileFrame = viewModel::setProfileFrame,
+                                                onUpdateVisualSettings = viewModel::updateVisualSettings,
                                                 onPreviewCheckmateSound = viewModel::previewCheckmateSound,
                                                 onSetSound = viewModel::setSoundEnabled,
                                                 onSetHaptics = viewModel::setHapticsEnabled,

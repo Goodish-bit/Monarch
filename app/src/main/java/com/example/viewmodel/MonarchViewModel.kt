@@ -5,7 +5,10 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.chess.AiDifficulty
+import com.example.chess.BoardAtmosphere
+import com.example.chess.BoardTexture
 import com.example.chess.BoardTheme
+import com.example.chess.BoardVisualSettings
 import com.example.chess.BotStyle
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
@@ -14,20 +17,25 @@ import com.example.chess.ChessBoard
 import com.example.chess.ChessBot
 import com.example.chess.ChessMove
 import com.example.chess.ChessPuzzle
+import com.example.chess.ChessVariant
 import com.example.chess.EvaluationResult
 import com.example.chess.GameReviewEngine
 import com.example.chess.GameReviewSummary
 import com.example.chess.GameStatus
 import com.example.chess.MoveQuality
+import com.example.chess.OddsMode
 import com.example.chess.PieceColor
 import com.example.chess.PiecePreset
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.PieceType
+import com.example.chess.ProfileFrame
 import com.example.chess.PuzzleCategory
 import com.example.chess.PuzzleLibrary
+import com.example.chess.SoundPack
 import com.example.chess.Square
 import com.example.chess.TimeControl
+import com.example.chess.VariantHelper
 import com.example.chess.isGameOver
 import com.example.data.AiCoachRepository
 import com.example.data.AiCoachState
@@ -105,7 +113,15 @@ data class ActiveGameState(
     val gameOverReason: String? = null,
     val resultRecorded: Boolean = false,
     val lastRatingDelta: Long = 0L,
-    val premove: Pair<Square, Square>? = null
+    val premove: Pair<Square, Square>? = null,
+    val variant: ChessVariant = ChessVariant.STANDARD,
+    val oddsMode: OddsMode = OddsMode.STANDARD,
+    val bossIndex: Int = -1,
+    val customIncrementMs: Long? = null,
+    val capturedByWhite: List<PieceType> = emptyList(),
+    val capturedByBlack: List<PieceType> = emptyList(),
+    val userArrows: List<Pair<Square, Square>> = emptyList(),
+    val reactionMessage: String? = null
 ) {
     fun buildPgn(playerName: String): String {
         val white = if (playerColor == PieceColor.WHITE) playerName else opponentName
@@ -297,6 +313,8 @@ class MonarchViewModel(
             localPrefs.collect { prefs ->
                 soundManager.enabled = prefs.soundEnabled
                 soundManager.hapticsEnabled = prefs.hapticsEnabled
+                soundManager.soundPack = prefs.soundPack
+                soundManager.voiceCalloutsEnabled = prefs.visualSettings.voiceCallouts
             }
         }
         val repo = repository
@@ -426,10 +444,92 @@ class MonarchViewModel(
         soundManager.playCheckmateEffect(effect)
     }
 
+    fun setSoundPack(pack: SoundPack) {
+        soundManager.soundPack = pack
+        soundManager.playMove()
+        viewModelScope.launch { preferencesManager.save(soundPack = pack) }
+    }
+
+    fun setAtmosphere(atmosphere: BoardAtmosphere) {
+        viewModelScope.launch { preferencesManager.save(atmosphere = atmosphere) }
+    }
+
+    fun setBoardTexture(texture: BoardTexture) {
+        viewModelScope.launch { preferencesManager.save(boardTexture = texture) }
+    }
+
+    fun setProfileFrame(frame: ProfileFrame) {
+        viewModelScope.launch { preferencesManager.save(profileFrame = frame) }
+    }
+
+    fun updateVisualSettings(transform: (BoardVisualSettings) -> BoardVisualSettings) {
+        val next = transform(localPrefs.value.visualSettings)
+        soundManager.voiceCalloutsEnabled = next.voiceCallouts
+        viewModelScope.launch {
+            preferencesManager.save(
+                showCoordinates = next.showCoordinates,
+                showLegalDots = next.showLegalDots,
+                showLastMove = next.showLastMove,
+                dragToMove = next.dragToMove,
+                blindfoldMode = next.blindfoldMode,
+                threatVision = next.threatVision,
+                voiceCallouts = next.voiceCallouts
+            )
+        }
+    }
+
     fun recordOpeningCompleted() {
         viewModelScope.launch {
             preferencesManager.recordOpeningCompleted()
         }
+    }
+
+    fun recordLessonCompleted() {
+        viewModelScope.launch {
+            preferencesManager.recordLessonCompleted()
+            postToast("Lesson mastered! +70 XP")
+        }
+    }
+
+    fun recordEndgameCompleted() {
+        viewModelScope.launch {
+            preferencesManager.recordEndgameCompleted()
+            postToast("Endgame drilled! +75 XP")
+        }
+    }
+
+    fun saveCustomPuzzle(entry: String) {
+        viewModelScope.launch {
+            preferencesManager.saveCustomPuzzle(entry)
+        }
+    }
+
+    fun resetH2hScore() {
+        viewModelScope.launch {
+            preferencesManager.resetH2hScore()
+            postToast("Head-to-head score reset.")
+        }
+    }
+
+    fun sendQuickReaction(message: String) {
+        _activeGame.update { it?.copy(reactionMessage = message) }
+        viewModelScope.launch {
+            delay(2200L)
+            _activeGame.update { if (it?.reactionMessage == message) it.copy(reactionMessage = null) else it }
+        }
+    }
+
+    fun toggleUserArrow(from: Square, to: Square) {
+        _activeGame.update { g ->
+            g ?: return@update null
+            val pair = from to to
+            val next = if (pair in g.userArrows) g.userArrows - pair else (g.userArrows + pair).takeLast(8)
+            g.copy(userArrows = next)
+        }
+    }
+
+    fun clearUserArrows() {
+        _activeGame.update { it?.copy(userArrows = emptyList()) }
     }
 
     fun setSoundEnabled(enabled: Boolean) {
@@ -478,15 +578,23 @@ class MonarchViewModel(
         difficulty: AiDifficulty,
         bot: ChessBot? = null,
         playerColor: PieceColor = PieceColor.WHITE,
-        timeControl: TimeControl = TimeControl.BLITZ_5_0
+        timeControl: TimeControl = TimeControl.BLITZ_5_0,
+        variant: ChessVariant = ChessVariant.STANDARD,
+        oddsMode: OddsMode = OddsMode.STANDARD,
+        bossIndex: Int = -1,
+        customMinutes: Int? = null,
+        customIncrementSec: Int = 0
     ) {
         stopActiveGameJobs()
-        val freshBoard = ChessBoard.fromFen(ChessBoard.STARTING_FEN)
+        val freshBoard = VariantHelper.startingBoardFor(variant, oddsMode, playerColor)
         val oppName = bot?.name ?: "${difficulty.title} AI"
         val oppRating = bot?.rating ?: difficulty.rating
+        val initialClockMs = if (customMinutes != null) customMinutes.coerceIn(1, 30) * 60_000L else timeControl.initialMs
+        val incMs = if (customMinutes != null) customIncrementSec.coerceIn(0, 30) * 1_000L else null
         _activeGame.value = ActiveGameState(
             mode = ActiveGameMode.AI,
             board = freshBoard,
+            boardSnapshots = listOf(freshBoard),
             status = GameStatus.IN_PROGRESS,
             playerColor = playerColor,
             opponentName = oppName,
@@ -494,10 +602,14 @@ class MonarchViewModel(
             bot = bot,
             difficulty = bot?.difficulty ?: difficulty,
             timeControl = timeControl,
-            whiteClockMs = timeControl.initialMs,
-            blackClockMs = timeControl.initialMs,
+            whiteClockMs = initialClockMs,
+            blackClockMs = initialClockMs,
             flipped = playerColor == PieceColor.BLACK,
-            showEvalBar = false
+            showEvalBar = false,
+            variant = variant,
+            oddsMode = oddsMode,
+            bossIndex = bossIndex,
+            customIncrementMs = incMs
         )
         startClockLoop()
         if (playerColor == PieceColor.BLACK) {
@@ -507,13 +619,16 @@ class MonarchViewModel(
 
     fun startPassAndPlay(
         timeControl: TimeControl = TimeControl.BLITZ_5_0,
-        player1Color: PieceColor = PieceColor.WHITE
+        player1Color: PieceColor = PieceColor.WHITE,
+        variant: ChessVariant = ChessVariant.STANDARD,
+        oddsMode: OddsMode = OddsMode.STANDARD
     ) {
         stopActiveGameJobs()
-        val freshBoard = ChessBoard.fromFen(ChessBoard.STARTING_FEN)
+        val freshBoard = VariantHelper.startingBoardFor(variant, oddsMode, player1Color)
         _activeGame.value = ActiveGameState(
             mode = ActiveGameMode.PASS_AND_PLAY,
             board = freshBoard,
+            boardSnapshots = listOf(freshBoard),
             status = GameStatus.IN_PROGRESS,
             playerColor = player1Color,
             opponentName = "Player 2",
@@ -521,7 +636,9 @@ class MonarchViewModel(
             timeControl = timeControl,
             whiteClockMs = timeControl.initialMs,
             blackClockMs = timeControl.initialMs,
-            flipped = player1Color == PieceColor.BLACK
+            flipped = player1Color == PieceColor.BLACK,
+            variant = variant,
+            oddsMode = oddsMode
         )
         startClockLoop()
     }
@@ -757,9 +874,26 @@ class MonarchViewModel(
         val piece = g.board.get(square)
         if (piece != null && piece.color == g.board.sideToMove) {
             val moves = g.board.legalMovesFrom(square)
-            _activeGame.update { it?.copy(selectedSquare = square, legalMoves = moves) }
+            _activeGame.update { it?.copy(selectedSquare = square, legalMoves = moves, userArrows = emptyList()) }
         } else {
-            _activeGame.update { it?.copy(selectedSquare = null, legalMoves = emptyList()) }
+            _activeGame.update { it?.copy(selectedSquare = null, legalMoves = emptyList(), userArrows = emptyList()) }
+        }
+    }
+
+    fun movePieceByDrag(from: Square, to: Square) {
+        val g = _activeGame.value ?: return
+        if (g.gameOverTitle != null || g.status.isGameOver()) return
+        if (g.mode != ActiveGameMode.PASS_AND_PLAY && g.board.sideToMove != g.playerColor) {
+            _activeGame.update { it?.copy(selectedSquare = null, premove = from to to) }
+            return
+        }
+        val moves = g.board.legalMovesFrom(from).filter { it.to == to }
+        if (moves.isNotEmpty()) {
+            if (moves.any { it.promotion != null }) {
+                _activeGame.update { it?.copy(pendingPromotion = from to to) }
+            } else {
+                applyActiveMove(moves.first())
+            }
         }
     }
 
@@ -779,9 +913,27 @@ class MonarchViewModel(
         val g = _activeGame.value ?: return
         val san = g.board.toSan(move)
         val movedColor = g.board.sideToMove
-        val nextBoard = g.board.applyUnchecked(move)
-        val nextStatus = nextBoard.evaluateStatus()
-        val inc = g.timeControl.incrementMs
+        val capturedPieceType = when {
+            move.isEnPassant -> PieceType.PAWN
+            move.isCapture -> g.board.get(move.to)?.type
+            else -> null
+        }
+        var nextBoard = g.board.applyUnchecked(move)
+        if (g.variant == ChessVariant.ATOMIC && move.isCapture) {
+            nextBoard = VariantHelper.applyAtomicBlast(nextBoard, move.to)
+        }
+        if (capturedPieceType != null) {
+            viewModelScope.launch { preferencesManager.recordCapture() }
+        }
+        val kothWinner = if (g.variant == ChessVariant.KING_OF_THE_HILL) VariantHelper.kingOfTheHillWinner(nextBoard) else null
+        val nextStatus = when {
+            kothWinner == PieceColor.WHITE -> GameStatus.CHECKMATE_WHITE_WINS
+            kothWinner == PieceColor.BLACK -> GameStatus.CHECKMATE_BLACK_WINS
+            g.variant == ChessVariant.ATOMIC && nextBoard.findKing(PieceColor.WHITE) == null -> GameStatus.CHECKMATE_BLACK_WINS
+            g.variant == ChessVariant.ATOMIC && nextBoard.findKing(PieceColor.BLACK) == null -> GameStatus.CHECKMATE_WHITE_WINS
+            else -> nextBoard.evaluateStatus()
+        }
+        val inc = g.customIncrementMs ?: g.timeControl.incrementMs
         val newW = if (movedColor == PieceColor.WHITE) g.whiteClockMs + inc else g.whiteClockMs
         val newB = if (movedColor == PieceColor.BLACK) g.blackClockMs + inc else g.blackClockMs
 
@@ -790,8 +942,15 @@ class MonarchViewModel(
         val record = MoveRecord(san = san, uci = move.toUci(), fenAfter = nextBoard.toFen(), move = move)
         val updatedHistory = g.history + record
         val updatedSnapshots = g.boardSnapshots + nextBoard
+        val updatedCapW = if (capturedPieceType != null && movedColor == PieceColor.WHITE) g.capturedByWhite + capturedPieceType else g.capturedByWhite
+        val updatedCapB = if (capturedPieceType != null && movedColor == PieceColor.BLACK) g.capturedByBlack + capturedPieceType else g.capturedByBlack
 
-        val (title, reason) = evaluateGameOverBanner(nextStatus, g.mode, g.playerColor)
+        val (title, rawReason) = evaluateGameOverBanner(nextStatus, g.mode, g.playerColor)
+        val reason = when {
+            kothWinner != null -> "King of the Hill!"
+            g.variant == ChessVariant.ATOMIC && nextStatus.isGameOver() && rawReason == "Checkmate" -> "Atomic blast!"
+            else -> rawReason
+        }
 
         _activeGame.update {
             it?.copy(
@@ -806,7 +965,10 @@ class MonarchViewModel(
                 whiteClockMs = newW,
                 blackClockMs = newB,
                 gameOverTitle = title,
-                gameOverReason = reason
+                gameOverReason = reason,
+                capturedByWhite = updatedCapW,
+                capturedByBlack = updatedCapB,
+                userArrows = emptyList()
             )
         }
 
@@ -840,7 +1002,7 @@ class MonarchViewModel(
 
         if (nextStatus.isGameOver()) {
             if (nextStatus == GameStatus.CHECKMATE_WHITE_WINS || nextStatus == GameStatus.CHECKMATE_BLACK_WINS) {
-                soundManager.playCheckmateEffect(localPrefs.value.checkmateEffect)
+                soundManager.playCheckmateEffect(localPrefs.value.checkmateEffect, speak = true)
             } else if (title == "Victory") {
                 soundManager.playVictory()
             } else if (title == "Defeat") {
@@ -948,9 +1110,20 @@ class MonarchViewModel(
         val pgn = g.buildPgn(profile.displayName)
         val estimatedAccuracy = (68L + (g.history.size.coerceAtMost(30) / 2L) + if (result == "WIN") 12L else 0L).coerceIn(50L, 98L)
 
-        // Track local unlock counters so offline & local players earn finishers immediately
+        // Track local unlock counters, XP, streaks, boss progress & ELO history
+        val isCheckmateWin = result == "WIN" && reason.contains("Checkmate", ignoreCase = true)
+        val newElo = (profile.rating + delta).toInt()
         viewModelScope.launch {
-            preferencesManager.recordGamePlayed(won = result == "WIN")
+            preferencesManager.recordGamePlayed(
+                won = result == "WIN",
+                lost = result == "LOSS",
+                asWhite = g.playerColor == PieceColor.WHITE,
+                isMate = isCheckmateWin,
+                moveCount = (g.history.size + 1) / 2,
+                newElo = newElo,
+                isBossWin = result == "WIN" && g.bossIndex >= 0,
+                bossIndex = g.bossIndex
+            )
         }
 
         val repo = repository ?: return
@@ -1063,9 +1236,9 @@ class MonarchViewModel(
         val g = _activeGame.value ?: return
         if (g.mode == ActiveGameMode.ONLINE) return
         if (g.mode == ActiveGameMode.PASS_AND_PLAY) {
-            startPassAndPlay(g.timeControl, g.playerColor)
+            startPassAndPlay(g.timeControl, g.playerColor, g.variant, g.oddsMode)
         } else {
-            startAiGame(g.difficulty, g.bot, g.playerColor, g.timeControl)
+            startAiGame(g.difficulty, g.bot, g.playerColor, g.timeControl, g.variant, g.oddsMode, g.bossIndex)
         }
     }
 
@@ -1554,5 +1727,6 @@ class MonarchViewModel(
         super.onCleared()
         stopActiveGameJobs()
         rushTimerJob?.cancel()
+        soundManager.release()
     }
 }

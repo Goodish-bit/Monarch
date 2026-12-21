@@ -8,11 +8,14 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
 import com.example.chess.CheckmateEffect
+import com.example.chess.SoundPack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -22,37 +25,88 @@ class ChessSoundManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile var enabled: Boolean = true
     @Volatile var hapticsEnabled: Boolean = true
+    @Volatile var voiceCalloutsEnabled: Boolean = false
+    @Volatile var soundPack: SoundPack = SoundPack.WOOD
     @Volatile private var appContext: Context? = null
+    @Volatile private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady: Boolean = false
 
     fun attachContext(context: Context) {
-        appContext = context.applicationContext
+        val app = context.applicationContext
+        appContext = app
+        if (tts == null) {
+            try {
+                tts = TextToSpeech(app) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        tts?.language = Locale.US
+                        tts?.setSpeechRate(1.06f)
+                        ttsReady = true
+                    }
+                }
+            } catch (_: Throwable) {
+                ttsReady = false
+            }
+        }
+    }
+
+    fun speakCallout(phrase: String) {
+        if (!voiceCalloutsEnabled || !enabled || !ttsReady) return
+        try {
+            tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "monarch_callout")
+        } catch (_: Throwable) {
+        }
     }
 
     fun playMove() {
         if (hapticsEnabled) vibrate(longArrayOf(0, 12), intArrayOf(0, 90))
         if (!enabled) return
-        // Soft woody chess-piece clack
-        playToneSequence(
-            listOf(
+        val tones = when (soundPack) {
+            SoundPack.WOOD -> listOf(
                 Tone(195.0, 28, 0.36, 125.0, noiseMix = 0.28),
                 Tone(420.0, 18, 0.14, 280.0, noiseMix = 0.12)
             )
-        )
+            SoundPack.MARBLE -> listOf(
+                Tone(140.0, 36, 0.42, 88.0, noiseMix = 0.16),
+                Tone(880.0, 22, 0.15, 620.0, noiseMix = 0.08)
+            )
+            SoundPack.ARCADE -> listOf(
+                Tone(520.0, 30, 0.22, 680.0),
+                Tone(680.0, 20, 0.16, 480.0)
+            )
+            SoundPack.SCI_FI -> listOf(
+                Tone(320.0, 45, 0.24, 540.0, fmRate = 18.0, fmDepth = 20.0)
+            )
+        }
+        playToneSequence(tones)
     }
 
     fun playCapture() {
         if (hapticsEnabled) vibrate(longArrayOf(0, 26), intArrayOf(0, 190))
         if (!enabled) return
-        playToneSequence(
-            listOf(
+        val tones = when (soundPack) {
+            SoundPack.WOOD -> listOf(
                 Tone(280.0, 38, 0.44, 110.0, noiseMix = 0.42),
                 Tone(620.0, 32, 0.20, 340.0, noiseMix = 0.18)
             )
-        )
+            SoundPack.MARBLE -> listOf(
+                Tone(180.0, 48, 0.48, 72.0, noiseMix = 0.30),
+                Tone(1120.0, 34, 0.22, 740.0, noiseMix = 0.12)
+            )
+            SoundPack.ARCADE -> listOf(
+                Tone(720.0, 36, 0.28, 220.0, noiseMix = 0.30),
+                Tone(190.0, 45, 0.24, 110.0)
+            )
+            SoundPack.SCI_FI -> listOf(
+                Tone(860.0, 52, 0.26, 260.0, fmRate = 30.0, fmDepth = 48.0),
+                Tone(220.0, 48, 0.22, 120.0, noiseMix = 0.28)
+            )
+        }
+        playToneSequence(tones)
     }
 
     fun playCastle() {
         if (hapticsEnabled) vibrate(longArrayOf(0, 14, 48, 16), intArrayOf(0, 110, 0, 130))
+        if (voiceCalloutsEnabled) speakCallout("Castle")
         if (!enabled) return
         playToneSequence(
             listOf(
@@ -65,6 +119,7 @@ class ChessSoundManager {
 
     fun playCheck() {
         if (hapticsEnabled) vibrate(longArrayOf(0, 22, 40, 28), intArrayOf(0, 170, 0, 210))
+        if (voiceCalloutsEnabled) speakCallout("Check")
         if (!enabled) return
         playToneSequence(
             listOf(
@@ -74,41 +129,27 @@ class ChessSoundManager {
         )
     }
 
-    fun playCheckmateEffect(effect: CheckmateEffect) {
+    fun playClockTick() {
+        if (!enabled) return
+        playToneSequence(listOf(Tone(440.0, 18, 0.14, 340.0, noiseMix = 0.15)))
+    }
+
+    fun playCheckmateEffect(effect: CheckmateEffect, speak: Boolean = false) {
+        if (speak && voiceCalloutsEnabled) speakCallout("Checkmate")
         if (hapticsEnabled) {
             when (effect) {
-                CheckmateEffect.SLOW_TIME -> vibrate(
-                    longArrayOf(0, 55, 80, 75, 140, 120),
-                    intArrayOf(0, 180, 0, 130, 0, 90)
-                )
-                CheckmateEffect.SHATTER -> vibrate(
-                    longArrayOf(0, 45, 25, 30, 22, 22, 20, 16),
-                    intArrayOf(0, 255, 0, 200, 0, 150, 0, 110)
-                )
-                CheckmateEffect.UFO_ABDUCTION -> vibrate(
-                    longArrayOf(0, 60, 40, 90, 40, 120, 30, 50),
-                    intArrayOf(0, 110, 0, 150, 0, 200, 0, 255)
-                )
-                CheckmateEffect.SLICE -> vibrate(
-                    longArrayOf(0, 35, 70, 95),
-                    intArrayOf(0, 255, 0, 160)
-                )
-                CheckmateEffect.BURN -> vibrate(
-                    longArrayOf(0, 40, 20, 55, 25, 70, 30, 80),
-                    intArrayOf(0, 160, 0, 200, 0, 230, 0, 140)
-                )
-                CheckmateEffect.LIGHTNING -> vibrate(
-                    longArrayOf(0, 70, 30, 35, 25, 110),
-                    intArrayOf(0, 255, 0, 210, 0, 180)
-                )
-                CheckmateEffect.ICE_FREEZE -> vibrate(
-                    longArrayOf(0, 24, 30, 24, 30, 60),
-                    intArrayOf(0, 130, 0, 160, 0, 210)
-                )
-                CheckmateEffect.BLACK_HOLE -> vibrate(
-                    longArrayOf(0, 160, 35, 110, 25, 80),
-                    intArrayOf(0, 120, 0, 190, 0, 255)
-                )
+                CheckmateEffect.SLOW_TIME -> vibrate(longArrayOf(0, 55, 80, 75, 140, 120), intArrayOf(0, 180, 0, 130, 0, 90))
+                CheckmateEffect.SHATTER -> vibrate(longArrayOf(0, 45, 25, 30, 22, 22, 20, 16), intArrayOf(0, 255, 0, 200, 0, 150, 0, 110))
+                CheckmateEffect.UFO_ABDUCTION -> vibrate(longArrayOf(0, 60, 40, 90, 40, 120, 30, 50), intArrayOf(0, 110, 0, 150, 0, 200, 0, 255))
+                CheckmateEffect.SLICE -> vibrate(longArrayOf(0, 35, 70, 95), intArrayOf(0, 255, 0, 160))
+                CheckmateEffect.BURN -> vibrate(longArrayOf(0, 40, 20, 55, 25, 70, 30, 80), intArrayOf(0, 160, 0, 200, 0, 230, 0, 140))
+                CheckmateEffect.LIGHTNING -> vibrate(longArrayOf(0, 70, 30, 35, 25, 110), intArrayOf(0, 255, 0, 210, 0, 180))
+                CheckmateEffect.ICE_FREEZE -> vibrate(longArrayOf(0, 24, 30, 24, 30, 60), intArrayOf(0, 130, 0, 160, 0, 210))
+                CheckmateEffect.BLACK_HOLE -> vibrate(longArrayOf(0, 160, 35, 110, 25, 80), intArrayOf(0, 120, 0, 190, 0, 255))
+                CheckmateEffect.METEOR_SMASH -> vibrate(longArrayOf(0, 90, 25, 160), intArrayOf(0, 220, 0, 255))
+                CheckmateEffect.GLITCH_DELETE -> vibrate(longArrayOf(0, 18, 22, 18, 18, 30, 20, 45), intArrayOf(0, 200, 0, 140, 0, 220, 0, 160))
+                CheckmateEffect.PORTAL_DROP -> vibrate(longArrayOf(0, 45, 35, 85, 30, 110), intArrayOf(0, 130, 0, 185, 0, 220))
+                CheckmateEffect.CROWN_CRUSH -> vibrate(longArrayOf(0, 120, 40, 65), intArrayOf(0, 255, 0, 175))
             }
         }
         if (!enabled) return
@@ -154,6 +195,28 @@ class ChessSoundManager {
                 Tone(110.0, 320, 0.46, 36.0, fmRate = 14.0, fmDepth = 18.0),
                 Tone(48.0, 260, 0.40, 28.0)
             )
+            CheckmateEffect.METEOR_SMASH -> listOf(
+                Tone(920.0, 160, 0.36, 180.0, noiseMix = 0.45),
+                Tone(120.0, 320, 0.50, 38.0, noiseMix = 0.80),
+                Tone(65.0, 260, 0.38, 30.0, noiseMix = 0.55)
+            )
+            CheckmateEffect.GLITCH_DELETE -> listOf(
+                Tone(1320.0, 42, 0.30, 360.0, noiseMix = 0.55),
+                Tone(420.0, 40, 0.28, 1680.0, noiseMix = 0.60),
+                Tone(980.0, 48, 0.26, 180.0, noiseMix = 0.70),
+                Tone(240.0, 120, 0.22, 85.0, noiseMix = 0.85)
+            )
+            CheckmateEffect.PORTAL_DROP -> listOf(
+                Tone(640.0, 180, 0.26, 260.0, fmRate = 15.0, fmDepth = 42.0),
+                Tone(280.0, 220, 0.32, 92.0, fmRate = 18.0, fmDepth = 26.0),
+                Tone(140.0, 180, 0.22, 48.0)
+            )
+            CheckmateEffect.CROWN_CRUSH -> listOf(
+                Tone(440.0, 120, 0.28, 220.0),
+                Tone(110.0, 210, 0.46, 52.0, noiseMix = 0.45),
+                Tone(880.0, 240, 0.26, 880.0),
+                Tone(1318.5, 280, 0.22, 1318.5)
+            )
         }
         playToneSequence(tones)
     }
@@ -184,12 +247,7 @@ class ChessSoundManager {
     fun playPuzzleSolved() {
         if (hapticsEnabled) vibrate(longArrayOf(0, 18, 35, 28), intArrayOf(0, 130, 0, 200))
         if (!enabled) return
-        playToneSequence(
-            listOf(
-                Tone(587.33, 90, 0.24, 587.33),
-                Tone(880.0, 180, 0.26, 880.0)
-            )
-        )
+        playToneSequence(listOf(Tone(587.33, 90, 0.24, 587.33), Tone(880.0, 180, 0.26, 880.0)))
     }
 
     fun playPuzzleWrong() {
@@ -216,7 +274,6 @@ class ChessSoundManager {
                 vibrator.vibrate(timings, -1)
             }
         } catch (_: Throwable) {
-            // Ignore haptic failures on devices without vibrator hardware
         }
     }
 
@@ -279,12 +336,18 @@ class ChessSoundManager {
 
                 track.write(pcm, 0, pcm.size)
                 track.play()
-                val sleepMs = tones.sumOf { it.durationMs }.toLong() + 140L
-                kotlinx.coroutines.delay(sleepMs)
+                kotlinx.coroutines.delay(tones.sumOf { it.durationMs }.toLong() + 140L)
                 track.release()
             } catch (_: Throwable) {
-                // Ignore audio hardware failures on headless devices
             }
+        }
+    }
+
+    fun release() {
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Throwable) {
         }
     }
 }

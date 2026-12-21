@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:gravity="center"
-        android:drawable="@drawable/monarch_minimal_icon_1797839966780" />
+        android:drawable="@drawable/monarch_v2_icon_1797861078909"
+        android:gravity="center" />
 </layer-list>

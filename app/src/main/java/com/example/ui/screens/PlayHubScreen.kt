@@ -31,8 +31,10 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -62,7 +64,9 @@ import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.chess.AiDifficulty
 import com.example.chess.ChessBot
+import com.example.chess.ChessVariant
 import com.example.chess.FamousBots
+import com.example.chess.OddsMode
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
@@ -85,20 +89,25 @@ fun PlayHubScreen(
     myMatchesState: UiState<List<OnlineMatch>>,
     openLobbyState: UiState<List<OnlineMatch>>,
     pieceCustomization: PieceCustomization = PieceCustomization(),
-    onPlayAi: (AiDifficulty, ChessBot?, PieceColor, TimeControl) -> Unit,
-    onPlayPassAndPlay: (TimeControl, PieceColor) -> Unit,
+    onPlayAi: (AiDifficulty, ChessBot?, PieceColor, TimeControl, ChessVariant, OddsMode) -> Unit,
+    onPlayPassAndPlay: (TimeControl, PieceColor, ChessVariant, OddsMode) -> Unit,
     onCreateOnline: (TimeControl, Boolean) -> Unit,
     onJoinOnline: (String) -> Unit,
     onOpenOnlineMatch: (String) -> Unit,
     onOpenDailyPuzzle: () -> Unit,
     onOpenCameraScanner: () -> Unit = {},
     onOpenOpenings: () -> Unit = {},
+    onOpenAcademy: () -> Unit = {},
+    onOpenSandbox: () -> Unit = {},
+    onOpenClock: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassTokens.current
     var selectedDifficulty by remember { mutableStateOf(AiDifficulty.INTERMEDIATE) }
     var selectedColor by remember { mutableStateOf(PieceColor.WHITE) }
     var selectedTime by remember { mutableStateOf(TimeControl.BLITZ_5_0) }
+    var selectedVariant by remember { mutableStateOf(ChessVariant.STANDARD) }
+    var selectedOdds by remember { mutableStateOf(OddsMode.STANDARD) }
     var roomCodeInput by remember { mutableStateOf("") }
     var showPassAndPlayDialog by remember { mutableStateOf(false) }
     var passAndPlayColor by remember { mutableStateOf(PieceColor.WHITE) }
@@ -166,7 +175,7 @@ fun PlayHubScreen(
                     .clip(RoundedCornerShape(18.dp))
                     .border(1.dp, glass.borderTop, RoundedCornerShape(18.dp))
                     .clickable {
-                        onPlayAi(selectedDifficulty, null, selectedColor, selectedTime)
+                        onPlayAi(selectedDifficulty, null, selectedColor, selectedTime, selectedVariant, selectedOdds)
                     }
             ) {
                 Image(
@@ -203,7 +212,7 @@ fun PlayHubScreen(
                         color = Color.White.copy(alpha = 0.82f)
                     )
                     Button(
-                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
+                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime, selectedVariant, selectedOdds) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -359,6 +368,54 @@ fun PlayHubScreen(
             }
         }
 
+        // Monarch 2.0 Trio: Academy Hub, Checkmate Sandbox & OTB Clock
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlassCard(
+                    onClick = onOpenAcademy,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_academy_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.School, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(22.dp))
+                        Text("Academy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Bosses & drills", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+                GlassCard(
+                    onClick = onOpenSandbox,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_sandbox_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFF43F5E), modifier = Modifier.size(22.dp))
+                        Text("Sandbox", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("12 finishers", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+                GlassCard(
+                    onClick = onOpenClock,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("open_clock_card"),
+                    contentPadding = 12.dp
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
+                        Text("Clock", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Board timer", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                    }
+                }
+            }
+        }
+
         // Famous Chess Bots Carousel
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -382,7 +439,7 @@ fun PlayHubScreen(
                     items(FamousBots.ALL, key = { it.id }) { bot ->
                         BotCard(
                             bot = bot,
-                            onClick = { onPlayAi(bot.difficulty, bot, selectedColor, selectedTime) }
+                            onClick = { onPlayAi(bot.difficulty, bot, selectedColor, selectedTime, selectedVariant, selectedOdds) }
                         )
                     }
                 }
@@ -438,15 +495,39 @@ fun PlayHubScreen(
                         )
                     }
 
+                    Text("Variant", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ChessVariant.entries) { v ->
+                            GlassPillButton(
+                                text = v.displayName,
+                                selected = selectedVariant == v,
+                                accentColor = Color(0xFF38BDF8),
+                                onClick = { selectedVariant = v }
+                            )
+                        }
+                    }
+
+                    Text("Handicap / Odds", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(OddsMode.entries) { o ->
+                            GlassPillButton(
+                                text = o.displayName,
+                                selected = selectedOdds == o,
+                                accentColor = Color(0xFFFB923C),
+                                onClick = { selectedOdds = o }
+                            )
+                        }
+                    }
+
                     Button(
-                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
+                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime, selectedVariant, selectedOdds) },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("start_custom_ai_button")
                     ) {
-                        Text("Start Match vs ${selectedDifficulty.title}")
+                        Text("Start ${selectedVariant.displayName} vs ${selectedDifficulty.title}")
                     }
                 }
             }
@@ -671,7 +752,7 @@ fun PlayHubScreen(
                     Button(
                         onClick = {
                             showPassAndPlayDialog = false
-                            onPlayPassAndPlay(passAndPlayTime, passAndPlayColor)
+                            onPlayPassAndPlay(passAndPlayTime, passAndPlayColor, selectedVariant, selectedOdds)
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier

@@ -144,6 +144,10 @@ fun checkmateShakeOffset(effect: CheckmateEffect, progress: Float): Offset {
             } else Offset.Zero
         }
         CheckmateEffect.SLOW_TIME -> Offset.Zero // Bullet-time stays eerily calm & smooth
+        CheckmateEffect.METEOR_SMASH,
+        CheckmateEffect.GLITCH_DELETE,
+        CheckmateEffect.PORTAL_DROP,
+        CheckmateEffect.CROWN_CRUSH -> checkmateShakeOffsetPack2(effect, progress)
     }
 }
 
@@ -179,6 +183,10 @@ fun DrawScope.drawMatedKingWithEffect(
         CheckmateEffect.LIGHTNING -> drawLightningKing(piece, topLeft, cellSize, mp, customization)
         CheckmateEffect.ICE_FREEZE -> drawFrozenKing(piece, topLeft, cellSize, mp, customization)
         CheckmateEffect.BLACK_HOLE -> drawBlackHoleKing(piece, topLeft, cellSize, mp, customization)
+        CheckmateEffect.METEOR_SMASH,
+        CheckmateEffect.GLITCH_DELETE,
+        CheckmateEffect.PORTAL_DROP,
+        CheckmateEffect.CROWN_CRUSH -> drawMatedKingPack2(piece, topLeft, cellSize, effect, mp, customization)
     }
 }
 
@@ -213,6 +221,10 @@ fun DrawScope.drawCheckmateOverlay(
         CheckmateEffect.LIGHTNING -> Color(0xFF060E24)
         CheckmateEffect.ICE_FREEZE -> Color(0xFF041821)
         CheckmateEffect.BLACK_HOLE -> Color(0xFF05020E)
+        CheckmateEffect.METEOR_SMASH -> Color(0xFF1F0902)
+        CheckmateEffect.GLITCH_DELETE -> Color(0xFF041418)
+        CheckmateEffect.PORTAL_DROP -> Color(0xFF120220)
+        CheckmateEffect.CROWN_CRUSH -> Color(0xFF1A1403)
         CheckmateEffect.SHATTER -> Color.Black
     }
     drawRect(
@@ -241,6 +253,10 @@ fun DrawScope.drawCheckmateOverlay(
         CheckmateEffect.LIGHTNING -> drawLightningOverlay(center, topLeft, cellSize, mp)
         CheckmateEffect.ICE_FREEZE -> drawIceFreezeOverlay(center, topLeft, cellSize, mp)
         CheckmateEffect.BLACK_HOLE -> drawBlackHoleOverlay(center, cellSize, mp)
+        CheckmateEffect.METEOR_SMASH,
+        CheckmateEffect.GLITCH_DELETE,
+        CheckmateEffect.PORTAL_DROP,
+        CheckmateEffect.CROWN_CRUSH -> drawCheckmateOverlayPack2(effect, center, topLeft, cellSize, mp)
     }
 }
 

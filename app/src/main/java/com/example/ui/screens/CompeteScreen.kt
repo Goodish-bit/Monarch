@@ -68,20 +68,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.chess.BoardAtmosphere
+import com.example.chess.BoardTexture
 import com.example.chess.BoardTheme
+import com.example.chess.BoardVisualSettings
 import com.example.chess.PieceCustomization
 import com.example.chess.PiecePreset
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
+import com.example.chess.ProfileFrame
+import com.example.chess.SoundPack
 import com.example.data.LeaderboardEntry
 import com.example.data.SavedGame
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.chess.CheckmateEffect
+import com.example.ui.components.AvatarWithFrame
 import com.example.ui.components.CheckmateEffectCustomizerCard
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
+import com.example.ui.components.PersonalStatsCard
 import com.example.ui.components.PieceCustomizerCard
+import com.example.ui.components.ProfileFramePicker
+import com.example.ui.components.TrophyCaseCard
+import com.example.ui.components.XpAndQuestsCard
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.MoveNotificationManager
@@ -97,6 +107,19 @@ fun CompeteScreen(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: com.example.chess.CaptureEffect = com.example.chess.CaptureEffect.SPARKS,
+    soundPack: SoundPack = SoundPack.WOOD,
+    atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
+    boardTexture: BoardTexture = BoardTexture.NONE,
+    profileFrame: ProfileFrame = ProfileFrame.NONE,
+    visualSettings: BoardVisualSettings = BoardVisualSettings(),
+    gamesToday: Int = 0,
+    puzzlesToday: Int = 0,
+    capturesToday: Int = 0,
+    eloHistory: List<Int> = listOf(1200),
+    whiteWins: Int = 0,
+    whiteGames: Int = 0,
+    blackWins: Int = 0,
+    blackGames: Int = 0,
     unlockStats: com.example.chess.UnlockStats = com.example.chess.UnlockStats(),
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
@@ -109,6 +132,11 @@ fun CompeteScreen(
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onSelectCaptureEffect: (com.example.chess.CaptureEffect) -> Unit = {},
+    onSelectSoundPack: (SoundPack) -> Unit = {},
+    onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
+    onSelectBoardTexture: (BoardTexture) -> Unit = {},
+    onSelectProfileFrame: (ProfileFrame) -> Unit = {},
+    onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
     onSetSound: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
@@ -156,29 +184,11 @@ fun CompeteScreen(
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .size(58.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                                .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val photo = profile?.photoUrl
-                            if (!photo.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = photo,
-                                    contentDescription = "Profile avatar",
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Text(
-                                    text = (profile?.displayName ?: "P").take(1).uppercase(),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
+                        AvatarWithFrame(
+                            initials = (profile?.displayName ?: "P").take(2),
+                            frame = profileFrame,
+                            size = 60.dp
+                        )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,10 +211,43 @@ fun CompeteScreen(
                         StatChip("ELO", "${profile?.rating ?: 1200}", MaterialTheme.colorScheme.primary)
                         StatChip("PUZZLE", "${profile?.puzzleRating ?: 1100}", MaterialTheme.colorScheme.secondary)
                         StatChip("W/L/D", "${profile?.wins ?: 0}/${profile?.losses ?: 0}/${profile?.draws ?: 0}", MaterialTheme.colorScheme.tertiary)
-                        StatChip("STREAK", "${profile?.streak ?: 0}d", MaterialTheme.colorScheme.primary)
+                        StatChip("LVL", "${unlockStats.level}", Color(0xFFFBBF24))
                     }
                 }
             }
+        }
+
+        // Monarch 2.0 XP, Daily Quests, Profile Frame, Trophy Case & Analytics
+        item {
+            XpAndQuestsCard(
+                stats = unlockStats,
+                gamesToday = gamesToday,
+                puzzlesToday = puzzlesToday,
+                capturesToday = capturesToday
+            )
+        }
+        item {
+            ProfileFramePicker(
+                selectedFrame = profileFrame,
+                playerLevel = unlockStats.level,
+                onSelectFrame = onSelectProfileFrame
+            )
+        }
+        item {
+            TrophyCaseCard(
+                stats = unlockStats,
+                rating = (profile?.rating ?: 1200L).toInt()
+            )
+        }
+        item {
+            PersonalStatsCard(
+                eloHistory = eloHistory,
+                whiteWins = whiteWins,
+                whiteGames = whiteGames,
+                blackWins = blackWins,
+                blackGames = blackGames,
+                stats = unlockStats
+            )
         }
 
         // Board Theme Customizer
@@ -248,9 +291,17 @@ fun CompeteScreen(
                 pieceCustomization = pieceCustomization,
                 selectedEffect = checkmateEffect,
                 captureEffect = captureEffect,
+                soundPack = soundPack,
+                atmosphere = atmosphere,
+                boardTexture = boardTexture,
+                visualSettings = visualSettings,
                 unlockStats = unlockStats,
                 onSelectEffect = onSelectCheckmateEffect,
                 onSelectCaptureEffect = onSelectCaptureEffect,
+                onSelectSoundPack = onSelectSoundPack,
+                onSelectAtmosphere = onSelectAtmosphere,
+                onSelectBoardTexture = onSelectBoardTexture,
+                onUpdateVisualSettings = onUpdateVisualSettings,
                 onPreviewSound = onPreviewCheckmateSound
             )
         }

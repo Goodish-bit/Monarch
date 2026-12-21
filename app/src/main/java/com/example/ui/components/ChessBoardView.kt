@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -37,7 +40,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.chess.BoardAtmosphere
+import com.example.chess.BoardTexture
 import com.example.chess.BoardTheme
+import com.example.chess.BoardVisualSettings
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
 import com.example.chess.ChessBoard
@@ -63,12 +69,20 @@ fun ChessBoardView(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
+    boardTexture: BoardTexture = BoardTexture.NONE,
+    visualSettings: BoardVisualSettings = BoardVisualSettings(),
     premove: Pair<Square, Square>? = null,
     bestMoveArrow: ChessMove? = null,
     hintMoveArrow: ChessMove? = null,
+    userArrows: List<Pair<Square, Square>> = emptyList(),
     flipped: Boolean = false,
     interactive: Boolean = true,
+    previewReplayKey: Int = 0,
     onSquareTap: (Square) -> Unit = {},
+    onDragMove: ((Square, Square) -> Unit)? = null,
+    onDrawArrow: ((Square, Square) -> Unit)? = null,
+    arrowDrawMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
@@ -87,6 +101,15 @@ fun ChessBoardView(
         }
     }
     val legalTargets = remember(legalMoves) { legalMoves.map { it.to }.toSet() }
+    val threatSquares = remember(board, visualSettings.threatVision) {
+        if (visualSettings.threatVision) computeThreatSquares(board) else emptySet()
+    }
+
+    // Physical drag-and-drop & planning arrow transient states
+    var dragFromSquare by remember { mutableStateOf<Square?>(null) }
+    var dragCurrentOffset by remember { mutableStateOf<Offset?>(null) }
+    var dragHoverSquare by remember { mutableStateOf<Square?>(null) }
+    var dragPiece by remember { mutableStateOf<Piece?>(null) }
 
     val pulseTransition = rememberInfiniteTransition(label = "checkPulse")
     val checkAlpha by pulseTransition.animateFloat(
@@ -110,7 +133,7 @@ fun ChessBoardView(
 
     // Cinematic checkmate timeline driven by selected CheckmateEffect
     val mateProgress = remember { Animatable(0f) }
-    LaunchedEffect(isCheckmate, board, checkmateEffect) {
+    LaunchedEffect(isCheckmate, board, checkmateEffect, previewReplayKey) {
         if (isCheckmate) {
             mateProgress.snapTo(0f)
             mateProgress.animateTo(
@@ -186,6 +209,69 @@ fun ChessBoardView(
                         onSquareTap(Square(boardRow, boardCol))
                     }
                 }
+                .pointerInput(flipped, interactive, board, visualSettings.dragToMove, arrowDrawMode, onDragMove, onDrawArrow) {
+                    if (!interactive) return@pointerInput
+                    val canDragPieces = visualSettings.dragToMove && onDragMove != null
+                    val canDrawArrows = arrowDrawMode && onDrawArrow != null
+                    if (!canDragPieces && !canDrawArrows) return@pointerInput
+
+                    detectDragGestures(
+                        onDragStart = { startOffset ->
+                            val cell = size.width / 8f
+                            val vc = (startOffset.x / cell).toInt().coerceIn(0, 7)
+                            val vr = (startOffset.y / cell).toInt().coerceIn(0, 7)
+                            val sq = Square(if (flipped) 7 - vr else vr, if (flipped) 7 - vc else vc)
+                            if (canDrawArrows) {
+                                dragFromSquare = sq
+                                dragCurrentOffset = startOffset
+                                dragHoverSquare = sq
+                                dragPiece = null
+                            } else {
+                                val p = board.get(sq)
+                                if (p != null) {
+                                    dragFromSquare = sq
+                                    dragCurrentOffset = startOffset
+                                    dragHoverSquare = sq
+                                    dragPiece = p
+                                    onSquareTap(sq)
+                                }
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            val pos = change.position
+                            val cell = size.width / 8f
+                            val vc = (pos.x / cell).toInt().coerceIn(0, 7)
+                            val vr = (pos.y / cell).toInt().coerceIn(0, 7)
+                            val sq = Square(if (flipped) 7 - vr else vr, if (flipped) 7 - vc else vc)
+                            if (dragFromSquare != null) {
+                                change.consume()
+                                dragCurrentOffset = pos
+                                dragHoverSquare = sq
+                            }
+                        },
+                        onDragEnd = {
+                            val from = dragFromSquare
+                            val to = dragHoverSquare
+                            if (from != null && to != null && from != to) {
+                                if (canDrawArrows) {
+                                    onDrawArrow?.invoke(from, to)
+                                } else {
+                                    onDragMove?.invoke(from, to)
+                                }
+                            }
+                            dragFromSquare = null
+                            dragCurrentOffset = null
+                            dragHoverSquare = null
+                            dragPiece = null
+                        },
+                        onDragCancel = {
+                            dragFromSquare = null
+                            dragCurrentOffset = null
+                            dragHoverSquare = null
+                            dragPiece = null
+                        }
+                    )
+                }
         ) {
             val cellSize = size.width / 8f
             val mp = mateProgress.value
@@ -206,7 +292,7 @@ fun ChessBoardView(
                         size = Size(cellSize, cellSize)
                     )
 
-                    if (lastMove != null && (sq == lastMove.from || sq == lastMove.to)) {
+                    if (visualSettings.showLastMove && lastMove != null && (sq == lastMove.from || sq == lastMove.to)) {
                         drawRect(
                             color = theme.highlight.copy(alpha = if (isLight) 0.56f else 0.50f),
                             topLeft = topLeft,
@@ -239,6 +325,35 @@ fun ChessBoardView(
                             topLeft = topLeft + Offset(2f, 2f),
                             size = Size(cellSize - 4f, cellSize - 4f),
                             style = Stroke(width = 4f)
+                        )
+                    }
+
+                    if (dragHoverSquare == sq && dragFromSquare != null && !arrowDrawMode) {
+                        drawRect(
+                            color = theme.accent.copy(alpha = 0.32f),
+                            topLeft = topLeft,
+                            size = Size(cellSize, cellSize)
+                        )
+                        drawRect(
+                            color = Color.White.copy(alpha = 0.72f),
+                            topLeft = topLeft + Offset(3f, 3f),
+                            size = Size(cellSize - 6f, cellSize - 6f),
+                            style = Stroke(width = 3f)
+                        )
+                    }
+
+                    // Threat Vision warning outline on pieces currently attacked by opponent
+                    if (sq in threatSquares && sq != inCheckSquare) {
+                        drawRect(
+                            color = Color(0xFFF59E0B).copy(alpha = 0.30f),
+                            topLeft = topLeft,
+                            size = Size(cellSize, cellSize)
+                        )
+                        drawRect(
+                            color = Color(0xFFF59E0B).copy(alpha = 0.80f),
+                            topLeft = topLeft + Offset(2f, 2f),
+                            size = Size(cellSize - 4f, cellSize - 4f),
+                            style = Stroke(width = 2.6f)
                         )
                     }
 
@@ -279,32 +394,37 @@ fun ChessBoardView(
                 }
             }
 
-            // 2. Crisp coordinate labels
-            val textPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = cellSize * 0.20f
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-            }
-            for (i in 0..7) {
-                val br = if (flipped) 7 - i else i
-                val isLightRank = (br + (if (flipped) 7 else 0)) % 2 == 0
-                textPaint.color = (if (isLightRank) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
-                drawContext.canvas.nativeCanvas.drawText(
-                    (8 - br).toString(),
-                    cellSize * 0.08f,
-                    i * cellSize + cellSize * 0.24f,
-                    textPaint
-                )
+            // 1b. Optional subtle board surface texture (Wood Grain, Marble veins, Cyber Grid)
+            drawBoardTexture(boardTexture, cellSize)
 
-                val bc = if (flipped) 7 - i else i
-                val isLightFile = ((if (flipped) 0 else 7) + bc) % 2 == 0
-                textPaint.color = (if (isLightFile) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
-                drawContext.canvas.nativeCanvas.drawText(
-                    ('a' + bc).toString(),
-                    (i + 1) * cellSize - cellSize * 0.21f,
-                    8 * cellSize - cellSize * 0.09f,
-                    textPaint
-                )
+            // 2. Crisp coordinate labels
+            if (visualSettings.showCoordinates) {
+                val textPaint = android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    textSize = cellSize * 0.20f
+                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                }
+                for (i in 0..7) {
+                    val br = if (flipped) 7 - i else i
+                    val isLightRank = (br + (if (flipped) 7 else 0)) % 2 == 0
+                    textPaint.color = (if (isLightRank) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(
+                        (8 - br).toString(),
+                        cellSize * 0.08f,
+                        i * cellSize + cellSize * 0.24f,
+                        textPaint
+                    )
+
+                    val bc = if (flipped) 7 - i else i
+                    val isLightFile = ((if (flipped) 0 else 7) + bc) % 2 == 0
+                    textPaint.color = (if (isLightFile) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(
+                        ('a' + bc).toString(),
+                        (i + 1) * cellSize - cellSize * 0.21f,
+                        8 * cellSize - cellSize * 0.09f,
+                        textPaint
+                    )
+                }
             }
 
             // 3. Draw static pieces & animated mated king; lift moving pieces on top
@@ -316,6 +436,8 @@ fun ChessBoardView(
                 for (bc in 0..7) {
                     val piece = board.get(br, bc) ?: continue
                     val sq = Square(br, bc)
+                    if (!arrowDrawMode && dragFromSquare == sq && dragPiece != null) continue
+
                     val targetVr = if (flipped) 7 - br else br
                     val targetVc = if (flipped) 7 - bc else bc
                     val restOffset = Offset(targetVc * cellSize, targetVr * cellSize)
@@ -342,6 +464,16 @@ fun ChessBoardView(
                         val ox = (fromVc + (targetVc - fromVc) * p) * cellSize
                         val oy = (fromVr + (targetVr - fromVr) * p) * cellSize - lift * cellSize * 0.10f
                         movingRookData = Triple(piece, Offset(ox, oy), lift)
+                        continue
+                    }
+
+                    if (visualSettings.blindfoldMode && !isCheckmate) {
+                        // Subtle piece-occupied marker for blindfold calculation practice
+                        drawCircle(
+                            color = (if (piece.color == PieceColor.WHITE) Color.White else Color.Black).copy(alpha = 0.22f),
+                            radius = cellSize * 0.12f,
+                            center = restOffset + Offset(cellSize * 0.5f, cellSize * 0.5f)
+                        )
                         continue
                     }
 
@@ -411,36 +543,46 @@ fun ChessBoardView(
             }
 
             // Draw airborne castling rook and main moving piece on top of all other pieces
-            movingRookData?.let { (piece, offset, lift) ->
-                drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
-            }
-            movingPieceData?.let { (piece, offset, lift) ->
-                drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
-            }
-
-            // 4. Legal move indicators
-            for (target in legalTargets) {
-                val vr = if (flipped) 7 - target.row else target.row
-                val vc = if (flipped) 7 - target.col else target.col
-                val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
-                val hasPiece = board.get(target) != null
-                if (hasPiece) {
-                    drawCircle(
-                        color = theme.accent.copy(alpha = 0.84f),
-                        radius = cellSize * 0.42f,
-                        center = center,
-                        style = Stroke(width = cellSize * 0.08f)
-                    )
-                } else {
-                    drawCircle(
-                        color = Color.Black.copy(alpha = 0.30f),
-                        radius = cellSize * 0.145f,
-                        center = center
-                    )
+            if (!visualSettings.blindfoldMode || isCheckmate) {
+                movingRookData?.let { (piece, offset, lift) ->
+                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
+                }
+                movingPieceData?.let { (piece, offset, lift) ->
+                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
                 }
             }
 
-            // 5. Analysis best move / hint / premove arrow
+            // 4. Legal move indicators
+            if (visualSettings.showLegalDots) {
+                for (target in legalTargets) {
+                    val vr = if (flipped) 7 - target.row else target.row
+                    val vc = if (flipped) 7 - target.col else target.col
+                    val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
+                    val hasPiece = board.get(target) != null
+                    if (hasPiece) {
+                        drawCircle(
+                            color = theme.accent.copy(alpha = 0.84f),
+                            radius = cellSize * 0.42f,
+                            center = center,
+                            style = Stroke(width = cellSize * 0.08f)
+                        )
+                    } else {
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.30f),
+                            radius = cellSize * 0.145f,
+                            center = center
+                        )
+                    }
+                }
+            }
+
+            // 5. Planning arrows, analysis best move, hint & premove arrows
+            userArrows.forEach { (from, to) ->
+                drawMoveArrow(ChessMove(from, to), cellSize, flipped, Color(0xCCF59E0B))
+            }
+            if (arrowDrawMode && dragFromSquare != null && dragHoverSquare != null && dragFromSquare != dragHoverSquare) {
+                drawMoveArrow(ChessMove(dragFromSquare!!, dragHoverSquare!!), cellSize, flipped, Color(0xAAFBBF24))
+            }
             premove?.let { (from, to) ->
                 drawMoveArrow(ChessMove(from, to), cellSize, flipped, Color(0xCCA78BFA))
             }
@@ -451,7 +593,20 @@ fun ChessBoardView(
                 drawMoveArrow(move, cellSize, flipped, Color(0xE6FBBF24))
             }
 
-            // 6. Selected checkmate finisher overlay (Slow Time, Shatter, UFO, Slice, Burn)
+            // 5b. Active finger drag-and-drop lifted ghost piece
+            val activeDragPiece = dragPiece
+            val activeDragPos = dragCurrentOffset
+            if (!arrowDrawMode && activeDragPiece != null && activeDragPos != null && !visualSettings.blindfoldMode) {
+                drawLiftedPiece(
+                    piece = activeDragPiece,
+                    offset = Offset(activeDragPos.x - cellSize * 0.5f, activeDragPos.y - cellSize * 0.72f),
+                    cellSize = cellSize,
+                    lift = 1.0f,
+                    customization = pieceCustomization
+                )
+            }
+
+            // 6. Selected checkmate finisher overlay (All 12 finishers!)
             if (isCheckmate && matedKingSquare != null) {
                 val vr = if (flipped) 7 - matedKingSquare.row else matedKingSquare.row
                 val vc = if (flipped) 7 - matedKingSquare.col else matedKingSquare.col
@@ -468,6 +623,14 @@ fun ChessBoardView(
                     pieceCustomization = pieceCustomization
                 )
             }
+        }
+
+        // Subtle live atmosphere particle layer (Starfield, Sakura, Embers, Rain)
+        if (atmosphere != BoardAtmosphere.NONE) {
+            BoardAtmosphereOverlay(
+                atmosphere = atmosphere,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

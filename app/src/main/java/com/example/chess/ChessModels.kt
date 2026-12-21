@@ -267,8 +267,19 @@ data class UnlockStats(
     val gamesPlayed: Int = 0,
     val wins: Int = 0,
     val puzzlesSolved: Int = 0,
-    val openingsCompleted: Int = 0
-)
+    val openingsCompleted: Int = 0,
+    val xp: Int = 0,
+    val bossStage: Int = 0,
+    val lessonsCompleted: Int = 0,
+    val endgamesCompleted: Int = 0,
+    val capturesTotal: Int = 0,
+    val winStreak: Int = 0,
+    val bestWinStreak: Int = 0,
+    val fastestMateMoves: Int = 0
+) {
+    val level: Int get() = (xp / 250) + 1
+    val xpInLevel: Int get() = xp % 250
+}
 
 enum class CheckmateEffect(
     val displayName: String,
@@ -336,6 +347,38 @@ enum class CheckmateEffect(
         dialogDelayMs = 2150L,
         accentColor = Color(0xFFA78BFA),
         unlockLabel = "Win 1 game or finish an opening"
+    ),
+    METEOR_SMASH(
+        displayName = "Meteor",
+        subtitle = "Blazing asteroid slams the square",
+        durationMs = 2450,
+        dialogDelayMs = 1950L,
+        accentColor = Color(0xFFF97316),
+        unlockLabel = "Reach Level 2"
+    ),
+    GLITCH_DELETE(
+        displayName = "Glitch",
+        subtitle = "Digital static erases the king",
+        durationMs = 2300,
+        dialogDelayMs = 1800L,
+        accentColor = Color(0xFF22D3EE),
+        unlockLabel = "Complete 1 lesson"
+    ),
+    PORTAL_DROP(
+        displayName = "Portal",
+        subtitle = "Glowing rift swallows the king",
+        durationMs = 2500,
+        dialogDelayMs = 2000L,
+        accentColor = Color(0xFFC084FC),
+        unlockLabel = "Finish 1 endgame drill"
+    ),
+    CROWN_CRUSH(
+        displayName = "Crown Crush",
+        subtitle = "Giant golden crown drops from above",
+        durationMs = 2450,
+        dialogDelayMs = 1950L,
+        accentColor = Color(0xFFFDE047),
+        unlockLabel = "Win 2 games"
     );
 
     fun isUnlocked(stats: UnlockStats): Boolean = when (this) {
@@ -343,6 +386,10 @@ enum class CheckmateEffect(
         LIGHTNING -> stats.gamesPlayed >= 1
         ICE_FREEZE -> stats.puzzlesSolved >= 1
         BLACK_HOLE -> stats.wins >= 1 || stats.openingsCompleted >= 1
+        METEOR_SMASH -> stats.level >= 2
+        GLITCH_DELETE -> stats.lessonsCompleted >= 1
+        PORTAL_DROP -> stats.endgamesCompleted >= 1
+        CROWN_CRUSH -> stats.wins >= 2
     }
 
     companion object {

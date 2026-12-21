@@ -39,7 +39,12 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.SlowMotionVideo
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,13 +66,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.chess.BoardAtmosphere
+import com.example.chess.BoardTexture
 import com.example.chess.BoardTheme
+import com.example.chess.BoardVisualSettings
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceType
+import com.example.chess.SoundPack
 import com.example.chess.UnlockStats
 import com.example.ui.theme.LocalGlassTokens
 import kotlinx.coroutines.delay
@@ -81,6 +90,10 @@ private fun iconForEffect(effect: CheckmateEffect): ImageVector = when (effect) 
     CheckmateEffect.LIGHTNING -> Icons.Outlined.ElectricBolt
     CheckmateEffect.ICE_FREEZE -> Icons.Outlined.AcUnit
     CheckmateEffect.BLACK_HOLE -> Icons.Outlined.Public
+    CheckmateEffect.METEOR_SMASH -> Icons.Outlined.AutoAwesome
+    CheckmateEffect.GLITCH_DELETE -> Icons.Outlined.BugReport
+    CheckmateEffect.PORTAL_DROP -> Icons.Outlined.BlurOn
+    CheckmateEffect.CROWN_CRUSH -> Icons.Outlined.EmojiEvents
 }
 
 @Composable
@@ -89,9 +102,18 @@ fun CheckmateEffectCustomizerContent(
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    soundPack: SoundPack = SoundPack.WOOD,
+    atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
+    boardTexture: BoardTexture = BoardTexture.NONE,
+    visualSettings: BoardVisualSettings = BoardVisualSettings(),
     unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectSoundPack: (SoundPack) -> Unit = {},
+    onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
+    onSelectBoardTexture: (BoardTexture) -> Unit = {},
+    onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
+    showExtendedControls: Boolean = false,
     onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -382,6 +404,112 @@ fun CheckmateEffectCustomizerContent(
                 }
             }
         }
+
+        if (showExtendedControls) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "SOUND PACK",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.subtleText
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(SoundPack.entries) { pack ->
+                    val active = pack == soundPack
+                    FilterChip(
+                        selected = active,
+                        onClick = { onSelectSoundPack(pack) },
+                        label = { Text(pack.displayName) }
+                    )
+                }
+            }
+
+            Text(
+                text = "ATMOSPHERE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.subtleText
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(BoardAtmosphere.entries) { atm ->
+                    FilterChip(
+                        selected = atm == atmosphere,
+                        onClick = { onSelectAtmosphere(atm) },
+                        label = { Text(atm.displayName) }
+                    )
+                }
+            }
+
+            Text(
+                text = "BOARD TEXTURE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.subtleText
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(BoardTexture.entries) { tex ->
+                    FilterChip(
+                        selected = tex == boardTexture,
+                        onClick = { onSelectBoardTexture(tex) },
+                        label = { Text(tex.displayName) }
+                    )
+                }
+            }
+
+            Text(
+                text = "BOARD FEEL & VISUALS",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = tokens.subtleText
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = visualSettings.showCoordinates,
+                        onClick = { onUpdateVisualSettings { it.copy(showCoordinates = !it.showCoordinates) } },
+                        label = { Text("Coords") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.showLegalDots,
+                        onClick = { onUpdateVisualSettings { it.copy(showLegalDots = !it.showLegalDots) } },
+                        label = { Text("Legal Dots") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.showLastMove,
+                        onClick = { onUpdateVisualSettings { it.copy(showLastMove = !it.showLastMove) } },
+                        label = { Text("Last Move") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.dragToMove,
+                        onClick = { onUpdateVisualSettings { it.copy(dragToMove = !it.dragToMove) } },
+                        label = { Text("Drag Move") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.threatVision,
+                        onClick = { onUpdateVisualSettings { it.copy(threatVision = !it.threatVision) } },
+                        label = { Text("Threat Vision") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.blindfoldMode,
+                        onClick = { onUpdateVisualSettings { it.copy(blindfoldMode = !it.blindfoldMode) } },
+                        label = { Text("Blindfold") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.voiceCallouts,
+                        onClick = { onUpdateVisualSettings { it.copy(voiceCallouts = !it.voiceCallouts) } },
+                        label = { Text("Voice Callouts") }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -391,9 +519,17 @@ fun CheckmateEffectCustomizerCard(
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    soundPack: SoundPack = SoundPack.WOOD,
+    atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
+    boardTexture: BoardTexture = BoardTexture.NONE,
+    visualSettings: BoardVisualSettings = BoardVisualSettings(),
     unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectSoundPack: (SoundPack) -> Unit = {},
+    onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
+    onSelectBoardTexture: (BoardTexture) -> Unit = {},
+    onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -407,9 +543,9 @@ fun CheckmateEffectCustomizerCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
-                    Text("Checkmate & Capture FX", style = MaterialTheme.typography.titleLarge)
+                    Text("Board FX & Sound Studio", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "8 finishers · 5 capture styles · live sound preview",
+                        text = "12 finishers · 4 sound packs · live atmospheres",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )
@@ -420,9 +556,18 @@ fun CheckmateEffectCustomizerCard(
                 pieceCustomization = pieceCustomization,
                 selectedEffect = selectedEffect,
                 captureEffect = captureEffect,
+                soundPack = soundPack,
+                atmosphere = atmosphere,
+                boardTexture = boardTexture,
+                visualSettings = visualSettings,
                 unlockStats = unlockStats,
                 onSelectEffect = onSelectEffect,
                 onSelectCaptureEffect = onSelectCaptureEffect,
+                onSelectSoundPack = onSelectSoundPack,
+                onSelectAtmosphere = onSelectAtmosphere,
+                onSelectBoardTexture = onSelectBoardTexture,
+                onUpdateVisualSettings = onUpdateVisualSettings,
+                showExtendedControls = true,
                 onPreviewSound = onPreviewSound
             )
         }
