@@ -77,6 +77,8 @@ import com.example.data.LeaderboardEntry
 import com.example.data.SavedGame
 import com.example.data.UiState
 import com.example.data.UserProfile
+import com.example.chess.CheckmateEffect
+import com.example.ui.components.CheckmateEffectCustomizerCard
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.PieceCustomizerCard
@@ -93,6 +95,7 @@ fun CompeteScreen(
     darkMode: Boolean,
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization = PieceCustomization(),
+    checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     notificationsEnabled: Boolean,
@@ -102,6 +105,7 @@ fun CompeteScreen(
     onSelectPieceStyle: (PieceStyle) -> Unit = {},
     onSelectLightTint: (PieceTint) -> Unit = {},
     onSelectDarkTint: (PieceTint) -> Unit = {},
+    onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onSetSound: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
@@ -230,6 +234,16 @@ fun CompeteScreen(
                 onSelectStyle = onSelectPieceStyle,
                 onSelectLightTint = onSelectLightTint,
                 onSelectDarkTint = onSelectDarkTint
+            )
+        }
+
+        // Checkmate Effects Customizer (live animated preview)
+        item {
+            CheckmateEffectCustomizerCard(
+                boardTheme = boardTheme,
+                pieceCustomization = pieceCustomization,
+                selectedEffect = checkmateEffect,
+                onSelectEffect = onSelectCheckmateEffect
             )
         }
 

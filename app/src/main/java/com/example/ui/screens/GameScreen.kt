@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.chess.BoardTheme
 import com.example.chess.GameStatus
+import com.example.chess.CheckmateEffect
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
@@ -80,6 +81,7 @@ import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.PieceType
 import com.example.chess.Square
+import com.example.ui.components.CheckmateEffectCustomizerContent
 import com.example.ui.components.ChessBoardView
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
@@ -103,6 +105,7 @@ fun GameScreen(
     playerRating: Long,
     boardTheme: BoardTheme,
     pieceCustomization: PieceCustomization = PieceCustomization(),
+    checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     soundEnabled: Boolean,
     onSquareTap: (Square) -> Unit,
     onSelectPromotion: (PieceType) -> Unit,
@@ -119,6 +122,7 @@ fun GameScreen(
     onSelectPieceStyle: (PieceStyle) -> Unit = {},
     onSelectLightTint: (PieceTint) -> Unit = {},
     onSelectDarkTint: (PieceTint) -> Unit = {},
+    onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
     onBack: () -> Unit,
@@ -272,6 +276,7 @@ fun GameScreen(
                     board = game.board,
                     theme = boardTheme,
                     pieceCustomization = pieceCustomization,
+                    checkmateEffect = checkmateEffect,
                     selectedSquare = game.selectedSquare,
                     legalMoves = game.legalMoves,
                     lastMove = game.lastMove,
@@ -484,12 +489,24 @@ fun GameScreen(
                     showBoardThemes = true,
                     onSelectBoardTheme = onSetBoardTheme
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "CHECKMATE EFFECT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.subtleText
+                )
+                CheckmateEffectCustomizerContent(
+                    boardTheme = boardTheme,
+                    pieceCustomization = pieceCustomization,
+                    selectedEffect = checkmateEffect,
+                    onSelectEffect = onSelectCheckmateEffect
+                )
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
 
-    // Minimalist Game Over / Checkmate Result Card (delayed on checkmate so king crumble plays unobstructed)
+    // Minimalist Game Over / Checkmate Result Card (delayed on checkmate so selected effect plays unobstructed)
     if (game.gameOverTitle != null) {
         val status = remember(game.board) { game.board.evaluateStatus() }
         val isCheckmateEnd = status == GameStatus.CHECKMATE_WHITE_WINS ||
@@ -498,9 +515,9 @@ fun GameScreen(
         var showResultDialog by remember(game.gameOverTitle, isCheckmateEnd) {
             mutableStateOf(!isCheckmateEnd)
         }
-        LaunchedEffect(game.gameOverTitle, isCheckmateEnd) {
+        LaunchedEffect(game.gameOverTitle, isCheckmateEnd, checkmateEffect) {
             if (isCheckmateEnd) {
-                delay(1650L)
+                delay(checkmateEffect.dialogDelayMs)
                 showResultDialog = true
             } else {
                 showResultDialog = true

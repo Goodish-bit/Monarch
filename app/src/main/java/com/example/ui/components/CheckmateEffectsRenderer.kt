@@ -1,0 +1,990 @@
+package com.example.ui.components
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import com.example.chess.CheckmateEffect
+import com.example.chess.Piece
+import com.example.chess.PieceCustomization
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+
+private data class KingShard(
+    val startX: Float,
+    val startY: Float,
+    val velX: Float,
+    val velY: Float,
+    val spinDeg: Float,
+    val sizeFrac: Float,
+    val points: List<Offset>,
+    val delay: Float,
+    val isAccent: Boolean
+)
+
+private data class EffectMote(
+    val angleRad: Float,
+    val speedCells: Float,
+    val driftYCells: Float,
+    val radiusFrac: Float,
+    val delay: Float,
+    val tone: Int
+)
+
+private data class FlameTongue(
+    val offsetX: Float,
+    val widthFrac: Float,
+    val maxHeightFrac: Float,
+    val phase: Float,
+    val speed: Float
+)
+
+private val KING_SHARDS: List<KingShard> = listOf(
+    KingShard(0.00f, -0.36f, -0.32f, -1.05f, -310f, 0.10f, listOf(Offset(-0.4f, -0.9f), Offset(0.5f, -0.6f), Offset(0.3f, 0.8f), Offset(-0.6f, 0.5f)), 0.00f, true),
+    KingShard(0.04f, -0.30f, 0.55f, -0.95f, 290f, 0.09f, listOf(Offset(0f, -0.9f), Offset(0.8f, 0.1f), Offset(0.2f, 0.8f), Offset(-0.7f, 0.2f)), 0.01f, false),
+    KingShard(-0.14f, -0.22f, -0.88f, -0.78f, -240f, 0.12f, listOf(Offset(-0.8f, -0.5f), Offset(0.6f, -0.7f), Offset(0.7f, 0.4f), Offset(-0.4f, 0.7f)), 0.02f, false),
+    KingShard(0.14f, -0.20f, 0.92f, -0.72f, 260f, 0.12f, listOf(Offset(-0.5f, -0.8f), Offset(0.8f, -0.2f), Offset(0.5f, 0.7f), Offset(-0.6f, 0.4f)), 0.02f, true),
+    KingShard(-0.18f, -0.06f, -1.02f, -0.45f, -200f, 0.13f, listOf(Offset(-0.7f, -0.7f), Offset(0.7f, -0.4f), Offset(0.5f, 0.6f), Offset(-0.8f, 0.5f)), 0.04f, false),
+    KingShard(-0.04f, -0.04f, -0.35f, -0.62f, 185f, 0.13f, listOf(Offset(-0.5f, -0.8f), Offset(0.6f, -0.6f), Offset(0.8f, 0.5f), Offset(-0.4f, 0.8f)), 0.05f, false),
+    KingShard(0.08f, -0.05f, 0.38f, -0.58f, -195f, 0.12f, listOf(Offset(-0.6f, -0.6f), Offset(0.7f, -0.7f), Offset(0.5f, 0.7f), Offset(-0.5f, 0.6f)), 0.04f, false),
+    KingShard(0.20f, -0.02f, 1.08f, -0.36f, 230f, 0.12f, listOf(Offset(-0.4f, -0.8f), Offset(0.8f, -0.4f), Offset(0.6f, 0.6f), Offset(-0.7f, 0.3f)), 0.05f, false),
+    KingShard(-0.12f, 0.10f, -0.72f, -0.25f, -165f, 0.13f, listOf(Offset(-0.8f, -0.4f), Offset(0.4f, -0.8f), Offset(0.8f, 0.4f), Offset(-0.3f, 0.8f)), 0.06f, false),
+    KingShard(0.00f, 0.12f, 0.14f, -0.32f, 150f, 0.14f, listOf(Offset(-0.7f, -0.6f), Offset(0.7f, -0.5f), Offset(0.6f, 0.7f), Offset(-0.6f, 0.6f)), 0.07f, true),
+    KingShard(0.14f, 0.12f, 0.76f, -0.20f, 195f, 0.13f, listOf(Offset(-0.5f, -0.7f), Offset(0.8f, -0.3f), Offset(0.4f, 0.8f), Offset(-0.7f, 0.5f)), 0.06f, false),
+    KingShard(-0.22f, 0.25f, -0.68f, 0.05f, -135f, 0.12f, listOf(Offset(-0.9f, -0.4f), Offset(0.6f, -0.5f), Offset(0.7f, 0.5f), Offset(-0.8f, 0.5f)), 0.08f, false),
+    KingShard(-0.08f, 0.28f, -0.28f, 0.08f, -95f, 0.13f, listOf(Offset(-0.7f, -0.5f), Offset(0.7f, -0.4f), Offset(0.8f, 0.5f), Offset(-0.6f, 0.5f)), 0.09f, false),
+    KingShard(0.06f, 0.28f, 0.30f, 0.06f, 110f, 0.13f, listOf(Offset(-0.6f, -0.5f), Offset(0.8f, -0.4f), Offset(0.6f, 0.5f), Offset(-0.8f, 0.4f)), 0.09f, false),
+    KingShard(0.22f, 0.26f, 0.72f, 0.04f, 140f, 0.12f, listOf(Offset(-0.7f, -0.4f), Offset(0.8f, -0.5f), Offset(0.7f, 0.5f), Offset(-0.6f, 0.5f)), 0.08f, false),
+    KingShard(0.00f, 0.34f, -0.05f, 0.15f, 75f, 0.11f, listOf(Offset(-0.8f, -0.3f), Offset(0.8f, -0.3f), Offset(0.6f, 0.5f), Offset(-0.7f, 0.5f)), 0.11f, true)
+)
+
+private val EFFECT_MOTES: List<EffectMote> = List(28) { i ->
+    val angle = (2.0 * PI * i / 28.0 + (i % 3) * 0.13).toFloat()
+    EffectMote(
+        angleRad = angle,
+        speedCells = 0.65f + (i % 5) * 0.38f,
+        driftYCells = -0.35f - (i % 4) * 0.22f,
+        radiusFrac = 0.028f + (i % 3) * 0.016f,
+        delay = (i % 7) * 0.032f,
+        tone = i % 3
+    )
+}
+
+private val FLAME_TONGUES: List<FlameTongue> = listOf(
+    FlameTongue(-0.32f, 0.22f, 0.88f, 0.3f, 14f),
+    FlameTongue(-0.18f, 0.28f, 1.15f, 1.1f, 18f),
+    FlameTongue(-0.04f, 0.32f, 1.38f, 2.0f, 16f),
+    FlameTongue(0.10f, 0.28f, 1.24f, 0.8f, 20f),
+    FlameTongue(0.24f, 0.24f, 1.02f, 2.7f, 15f),
+    FlameTongue(0.35f, 0.18f, 0.78f, 1.5f, 17f)
+)
+
+/**
+ * Returns the screen shake offset (in px) for the current checkmate effect & progress.
+ */
+fun checkmateShakeOffset(effect: CheckmateEffect, progress: Float): Offset {
+    if (progress <= 0.01f) return Offset.Zero
+    return when (effect) {
+        CheckmateEffect.SHATTER -> {
+            if (progress in 0.01f..0.28f) {
+                val k = 1f - ((progress - 0.01f) / 0.27f)
+                val mag = k * k
+                Offset(sin(progress * 95f) * 14f * mag, cos(progress * 115f) * 9f * mag)
+            } else Offset.Zero
+        }
+        CheckmateEffect.SLICE -> {
+            if (progress in 0.14f..0.32f) {
+                val k = 1f - ((progress - 0.14f) / 0.18f)
+                val mag = k * k
+                Offset(sin(progress * 140f) * 16f * mag, cos(progress * 120f) * 11f * mag)
+            } else Offset.Zero
+        }
+        CheckmateEffect.BURN -> {
+            if (progress in 0.08f..0.36f) {
+                val k = sin(((progress - 0.08f) / 0.28f) * PI).toFloat()
+                Offset(sin(progress * 70f) * 5f * k, cos(progress * 82f) * 4f * k)
+            } else Offset.Zero
+        }
+        CheckmateEffect.UFO_ABDUCTION -> {
+            if (progress in 0.24f..0.55f) {
+                val k = sin(((progress - 0.24f) / 0.31f) * PI).toFloat() * 0.45f
+                Offset(sin(progress * 52f) * 3.5f * k, 0f)
+            } else Offset.Zero
+        }
+        CheckmateEffect.SLOW_TIME -> Offset.Zero // Bullet-time stays eerily calm & smooth
+    }
+}
+
+/**
+ * Draws the mated king piece transformed according to the active [CheckmateEffect].
+ */
+fun DrawScope.drawMatedKingWithEffect(
+    piece: Piece,
+    topLeft: Offset,
+    cellSize: Float,
+    effect: CheckmateEffect,
+    mp: Float,
+    customization: PieceCustomization
+) {
+    when (effect) {
+        CheckmateEffect.SLOW_TIME -> drawSlowTimeKing(piece, topLeft, cellSize, mp, customization)
+        CheckmateEffect.SHATTER -> {
+            if (mp < 0.22f) {
+                val crackT = (mp / 0.22f).coerceIn(0f, 1f)
+                val wobble = sin(crackT * 42f) * 9f * crackT
+                val pivot = topLeft + Offset(cellSize * 0.5f, cellSize * 0.78f)
+                rotate(degrees = wobble, pivot = pivot) {
+                    translate(left = topLeft.x, top = topLeft.y) {
+                        drawChessPiece(piece, cellSize, customization)
+                    }
+                }
+                drawKingCracks(topLeft, cellSize, crackT)
+            }
+        }
+        CheckmateEffect.UFO_ABDUCTION -> drawAbductedKing(piece, topLeft, cellSize, mp, customization)
+        CheckmateEffect.SLICE -> drawSlicedKing(piece, topLeft, cellSize, mp, customization)
+        CheckmateEffect.BURN -> drawBurningKing(piece, topLeft, cellSize, mp, customization)
+    }
+}
+
+/**
+ * Draws the full effect overlay (vignette, lock-on frame, beams, flames, blades, shards, clocks).
+ */
+fun DrawScope.drawCheckmateOverlay(
+    effect: CheckmateEffect,
+    center: Offset,
+    topLeft: Offset,
+    cellSize: Float,
+    matedKingPiece: Piece?,
+    mp: Float,
+    matePulse: Float,
+    pieceCustomization: PieceCustomization,
+    vignetteRadiusCells: Float = 3.8f
+) {
+    val accent = effect.accentColor
+    val dimAlpha = (mp / 0.30f).coerceIn(0f, 1f) * when (effect) {
+        CheckmateEffect.SLOW_TIME -> 0.46f
+        CheckmateEffect.UFO_ABDUCTION -> 0.44f
+        CheckmateEffect.BURN -> 0.42f
+        else -> 0.38f
+    }
+
+    // Atmosphere vignette
+    val vignetteTint = when (effect) {
+        CheckmateEffect.SLOW_TIME -> Color(0xFF04101F)
+        CheckmateEffect.UFO_ABDUCTION -> Color(0xFF021611)
+        CheckmateEffect.BURN -> Color(0xFF1A0703)
+        CheckmateEffect.SLICE -> Color(0xFF18040A)
+        CheckmateEffect.SHATTER -> Color.Black
+    }
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.Transparent, vignetteTint.copy(alpha = dimAlpha)),
+            center = center,
+            radius = cellSize * vignetteRadiusCells
+        ),
+        size = size
+    )
+
+    // Crisp themed lock-on frame
+    drawRect(
+        color = accent.copy(alpha = 0.88f),
+        topLeft = topLeft + Offset(2f, 2f),
+        size = Size(cellSize - 4f, cellSize - 4f),
+        style = Stroke(width = 4f)
+    )
+
+    when (effect) {
+        CheckmateEffect.SLOW_TIME -> drawSlowTimeOverlay(center, cellSize, mp, matePulse)
+        CheckmateEffect.SHATTER -> drawShatterOverlay(center, cellSize, matedKingPiece, mp, matePulse, pieceCustomization)
+        CheckmateEffect.UFO_ABDUCTION -> drawUfoOverlay(center, topLeft, cellSize, mp)
+        CheckmateEffect.SLICE -> drawSliceOverlay(center, cellSize, mp)
+        CheckmateEffect.BURN -> drawBurnOverlay(center, topLeft, cellSize, mp)
+    }
+}
+
+// -------------------------------------------------------------------------
+// 1. SLOW TIME (Default — Bullet-time dilation & freezing analog clock)
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawSlowTimeKing(
+    piece: Piece,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float,
+    customization: PieceCustomization
+) {
+    // Nonlinear temporal easing: starts moving quickly, then drags almost to a standstill
+    val timeWarp = 1f - (1f - mp.coerceIn(0f, 1f)).pow(2.8f)
+    val tiltDeg = 28f * timeWarp
+    val driftY = cellSize * 0.06f * timeWarp
+    val pivot = topLeft + Offset(cellSize * 0.5f, cellSize * 0.80f)
+
+    // 3 translucent cyan/white ghost afterimages trailing behind in slow motion
+    val trailOffsets = listOf(0.55f to 0.14f, 0.72f to 0.24f, 0.87f to 0.36f)
+    for ((lag, alphaMul) in trailOffsets) {
+        if (mp > 0.08f) {
+            val ghostTilt = tiltDeg * lag
+            val ghostOffset = Offset(topLeft.x - cellSize * 0.04f * (1f - lag) * timeWarp, topLeft.y + driftY * lag)
+            rotate(degrees = ghostTilt, pivot = pivot) {
+                translate(left = ghostOffset.x, top = ghostOffset.y) {
+                    drawChessPiece(piece, cellSize, customization)
+                }
+            }
+            // Cool cyan ghost shimmer ring
+            drawCircle(
+                color = Color(0xFF38BDF8).copy(alpha = alphaMul * (1f - mp * 0.3f)),
+                radius = cellSize * (0.42f + 0.08f * (1f - lag)),
+                center = Offset(ghostOffset.x + cellSize * 0.5f, ghostOffset.y + cellSize * 0.5f),
+                style = Stroke(width = 1.8f)
+            )
+        }
+    }
+
+    // Main king gently tipping backward in suspended slow motion
+    rotate(degrees = tiltDeg, pivot = pivot) {
+        translate(left = topLeft.x, top = topLeft.y + driftY) {
+            drawChessPiece(piece, cellSize, customization)
+        }
+    }
+}
+
+private fun DrawScope.drawSlowTimeOverlay(
+    center: Offset,
+    cellSize: Float,
+    mp: Float,
+    matePulse: Float
+) {
+    // Time-slow curve: hands tick fast initially then crawl nearly to a stop
+    val clockProgress = 1f - (1f - mp.coerceIn(0f, 1f)).pow(3.2f)
+    val dialAlpha = (sin((mp.coerceIn(0f, 1f)) * PI).toFloat() * 1.15f).coerceIn(0f, 0.85f)
+    val dialRadius = cellSize * (0.72f + 0.24f * clockProgress)
+
+    // Translucent cyan temporal glow behind the king
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF38BDF8).copy(alpha = 0.28f * dialAlpha),
+                Color(0xFF0EA5E9).copy(alpha = 0.08f * dialAlpha),
+                Color.Transparent
+            ),
+            center = center,
+            radius = dialRadius * 1.45f
+        ),
+        radius = dialRadius * 1.45f,
+        center = center
+    )
+
+    // Analog clock face & 12 tick marks around the king
+    if (dialAlpha > 0.03f) {
+        drawCircle(
+            color = Color(0xFF7DD3FC).copy(alpha = 0.70f * dialAlpha),
+            radius = dialRadius,
+            center = center,
+            style = Stroke(width = 2.5f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.30f * dialAlpha),
+            radius = dialRadius * 0.86f,
+            center = center,
+            style = Stroke(width = 1.2f)
+        )
+        for (i in 0 until 12) {
+            val a = (2.0 * PI * i / 12.0 - PI / 2.0).toFloat()
+            val inner = if (i % 3 == 0) dialRadius * 0.78f else dialRadius * 0.88f
+            val outer = dialRadius * 0.98f
+            drawLine(
+                color = (if (i % 3 == 0) Color.White else Color(0xFF7DD3FC)).copy(alpha = 0.85f * dialAlpha),
+                start = Offset(center.x + cos(a) * inner, center.y + sin(a) * inner),
+                end = Offset(center.x + cos(a) * outer, center.y + sin(a) * outer),
+                strokeWidth = if (i % 3 == 0) 3f else 1.5f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Minute hand sweeps rapidly then freezes mid-arc
+        val minAngle = (-90f + clockProgress * 315f) * (PI.toFloat() / 180f)
+        val hourAngle = (-90f + clockProgress * 42f) * (PI.toFloat() / 180f)
+        drawLine(
+            color = Color.White.copy(alpha = 0.90f * dialAlpha),
+            start = center,
+            end = Offset(center.x + cos(minAngle) * dialRadius * 0.74f, center.y + sin(minAngle) * dialRadius * 0.74f),
+            strokeWidth = 3f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color(0xFF38BDF8).copy(alpha = 0.95f * dialAlpha),
+            start = center,
+            end = Offset(center.x + cos(hourAngle) * dialRadius * 0.48f, center.y + sin(hourAngle) * dialRadius * 0.48f),
+            strokeWidth = 4.5f,
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.95f * dialAlpha),
+            radius = cellSize * 0.045f,
+            center = center
+        )
+    }
+
+    // Slow-motion concentric dilation ripples
+    drawShockwaveRing(center, cellSize, mp, start = 0.04f, duration = 0.72f, maxRadius = 3.6f, color = Color(0xFF38BDF8), widthFrac = 0.055f)
+    drawShockwaveRing(center, cellSize, mp, start = 0.18f, duration = 0.78f, maxRadius = 2.8f, color = Color.White, widthFrac = 0.032f)
+
+    // Floating suspended time-crystal motes slowing to a near freeze
+    for (mote in EFFECT_MOTES) {
+        val raw = ((mp - mote.delay) / (1f - mote.delay)).coerceIn(0f, 1f)
+        if (raw <= 0f) continue
+        // Heavy ease-out simulates particles suspended in frozen air
+        val slowT = 1f - (1f - raw).pow(3.0f)
+        val dist = mote.speedCells * cellSize * 0.95f * slowT
+        val mx = center.x + cos(mote.angleRad) * dist
+        val my = center.y + sin(mote.angleRad) * dist + mote.driftYCells * cellSize * 0.55f * slowT
+        val fade = sin(raw * PI).toFloat().coerceIn(0f, 1f)
+        val color = when (mote.tone) {
+            0 -> Color(0xFF38BDF8)
+            1 -> Color(0xFFE0F2FE)
+            else -> Color(0xFFFBBF24)
+        }
+        drawCircle(
+            color = color.copy(alpha = 0.85f * fade),
+            radius = mote.radiusFrac * cellSize * (0.75f + 0.35f * (1f - slowT)),
+            center = Offset(mx, my)
+        )
+    }
+
+    // Lingering pulsing freeze ring once settled
+    if (mp > 0.65f) {
+        drawCircle(
+            color = Color(0xFF38BDF8).copy(alpha = 0.50f),
+            radius = cellSize * 0.48f * matePulse,
+            center = center,
+            style = Stroke(width = 2.5f)
+        )
+    }
+}
+
+// -------------------------------------------------------------------------
+// 2. SHATTER (Cracks, flash & crumbling shards)
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawShatterOverlay(
+    center: Offset,
+    cellSize: Float,
+    matedKingPiece: Piece?,
+    mp: Float,
+    matePulse: Float,
+    pieceCustomization: PieceCustomization
+) {
+    if (mp > 0.25f) {
+        drawCircle(
+            color = Color(0xFFEF4444).copy(alpha = 0.55f),
+            radius = cellSize * 0.44f * matePulse,
+            center = center,
+            style = Stroke(width = 3f)
+        )
+    }
+
+    // White-gold shatter flash
+    if (mp in 0.18f..0.38f) {
+        val ft = (mp - 0.18f) / 0.20f
+        val flashAlpha = sin(ft * PI).toFloat()
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.92f * flashAlpha),
+                    Color(0xFFFBBF24).copy(alpha = 0.65f * flashAlpha),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = cellSize * (0.65f + 0.75f * ft)
+            ),
+            radius = cellSize * (0.65f + 0.75f * ft),
+            center = center
+        )
+    }
+
+    drawShockwaveRing(center, cellSize, mp, start = 0.16f, duration = 0.36f, maxRadius = 3.2f, color = Color.White, widthFrac = 0.08f)
+    drawShockwaveRing(center, cellSize, mp, start = 0.20f, duration = 0.48f, maxRadius = 4.6f, color = Color(0xFFEF4444), widthFrac = 0.10f)
+    drawShockwaveRing(center, cellSize, mp, start = 0.28f, duration = 0.52f, maxRadius = 4.0f, color = Color(0xFFFBBF24), widthFrac = 0.06f)
+
+    if (mp >= 0.22f && matedKingPiece != null) {
+        val tint = pieceCustomization.tintFor(matedKingPiece.color)
+        val elapsed = ((mp - 0.22f) / 0.78f).coerceIn(0f, 1f)
+
+        for (shard in KING_SHARDS) {
+            val t = ((elapsed - shard.delay) / (1f - shard.delay)).coerceIn(0f, 1f)
+            if (t <= 0f) continue
+            val gravity = 2.65f
+            val sx = center.x + (shard.startX + shard.velX * t) * cellSize
+            val sy = center.y + (shard.startY + shard.velY * t + 0.5f * gravity * t * t) * cellSize
+            val alpha = (1f - (t - 0.62f).coerceAtLeast(0f) / 0.38f).coerceIn(0f, 1f)
+            val r = shard.sizeFrac * cellSize
+            val shardColor = if (shard.isAccent) Color(0xFFFBBF24).copy(alpha = alpha) else tint.fill.copy(alpha = alpha)
+            val edgeColor = if (shard.isAccent) Color(0xFFEF4444).copy(alpha = alpha) else tint.stroke.copy(alpha = alpha)
+
+            rotate(degrees = shard.spinDeg * t, pivot = Offset(sx, sy)) {
+                val poly = Path().apply {
+                    shard.points.forEachIndexed { idx, pt ->
+                        val px = sx + pt.x * r
+                        val py = sy + pt.y * r
+                        if (idx == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+                drawPath(poly, color = shardColor)
+                drawPath(poly, color = edgeColor, style = Stroke(width = 2f))
+            }
+        }
+
+        for (mote in EFFECT_MOTES) {
+            val t = ((elapsed - mote.delay) / (1f - mote.delay)).coerceIn(0f, 1f)
+            if (t <= 0f) continue
+            val dist = mote.speedCells * cellSize * (1f - (1f - t) * (1f - t))
+            val mx = center.x + cos(mote.angleRad) * dist
+            val my = center.y + sin(mote.angleRad) * dist + mote.driftYCells * cellSize * t
+            val alpha = ((1f - t) * 0.92f).coerceIn(0f, 1f)
+            val color = when (mote.tone) {
+                0 -> Color(0xFFFBBF24)
+                1 -> Color(0xFFEF4444)
+                else -> Color.White
+            }
+            drawCircle(
+                color = color.copy(alpha = alpha),
+                radius = mote.radiusFrac * cellSize * (0.5f + 0.5f * (1f - t)),
+                center = Offset(mx, my)
+            )
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// 3. UFO ABDUCTION (Flying saucer, emerald tractor beam & levitation)
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawAbductedKing(
+    piece: Piece,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float,
+    customization: PieceCustomization
+) {
+    // Once pulled inside the hatch at mp >= 0.72, king is gone!
+    if (mp >= 0.72f) return
+    val liftT = ((mp - 0.24f) / 0.48f).coerceIn(0f, 1f)
+    val eased = liftT * liftT * (3f - 2f * liftT)
+    val wobbleX = if (liftT > 0f) sin(liftT * 26f) * cellSize * 0.08f * (1f - eased * 0.6f) else 0f
+    val wobbleDeg = if (liftT > 0f) sin(liftT * 18f) * 14f * (1f - eased * 0.4f) else 0f
+    val liftY = -cellSize * 1.18f * eased
+    val scaleX = 1f - 0.72f * eased
+    val scaleY = 1f + 0.22f * sin(liftT * PI).toFloat() - 0.75f * eased
+    val pivot = Offset(topLeft.x + cellSize * 0.5f + wobbleX, topLeft.y + cellSize * 0.5f + liftY)
+
+    rotate(degrees = wobbleDeg, pivot = pivot) {
+        scale(scaleX = scaleX.coerceAtLeast(0.08f), scaleY = scaleY.coerceAtLeast(0.08f), pivot = pivot) {
+            translate(left = topLeft.x + wobbleX, top = topLeft.y + liftY) {
+                drawChessPiece(piece, cellSize, customization)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawUfoOverlay(
+    center: Offset,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float
+) {
+    val hoverY = center.y - cellSize * 1.25f
+    val ufoX: Float
+    val ufoY: Float
+    val tiltDeg: Float
+
+    when {
+        mp < 0.22f -> {
+            // Swoop in from upper-left
+            val t = (mp / 0.22f).coerceIn(0f, 1f)
+            val eased = 1f - (1f - t).pow(3f)
+            ufoX = center.x - cellSize * 2.1f * (1f - eased)
+            ufoY = hoverY - cellSize * 0.9f * (1f - eased)
+            tiltDeg = 18f * (1f - eased)
+        }
+        mp < 0.74f -> {
+            // Steady hover with subtle bob
+            val bob = sin((mp - 0.22f) * 16f) * cellSize * 0.045f
+            ufoX = center.x
+            ufoY = hoverY + bob
+            tiltDeg = sin((mp - 0.22f) * 10f) * 3f
+        }
+        else -> {
+            // Warp speed zip-off to upper-right!
+            val t = ((mp - 0.74f) / 0.26f).coerceIn(0f, 1f)
+            val accel = t * t
+            ufoX = center.x + cellSize * 3.8f * accel
+            ufoY = hoverY - cellSize * 2.4f * accel
+            tiltDeg = -24f * accel
+            // Glowing hyperspace trail streak
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0xFF34D399).copy(alpha = 0.85f * (1f - t)), Color.White.copy(alpha = 0.9f * (1f - t))),
+                    start = Offset(center.x, hoverY),
+                    end = Offset(ufoX, ufoY)
+                ),
+                start = Offset(center.x, hoverY),
+                end = Offset(ufoX, ufoY),
+                strokeWidth = cellSize * 0.14f * (1f - t * 0.7f),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // Volumetric emerald-cyan tractor beam cone
+    if (mp in 0.18f..0.76f) {
+        val beamFade = when {
+            mp < 0.26f -> (mp - 0.18f) / 0.08f
+            mp > 0.68f -> (0.76f - mp) / 0.08f
+            else -> 1f
+        }.coerceIn(0f, 1f)
+
+        val conePath = Path().apply {
+            moveTo(ufoX - cellSize * 0.22f, ufoY + cellSize * 0.08f)
+            lineTo(ufoX + cellSize * 0.22f, ufoY + cellSize * 0.08f)
+            lineTo(center.x + cellSize * 0.56f, topLeft.y + cellSize * 0.92f)
+            lineTo(center.x - cellSize * 0.56f, topLeft.y + cellSize * 0.92f)
+            close()
+        }
+        drawPath(
+            path = conePath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFA7F3D0).copy(alpha = 0.72f * beamFade),
+                    Color(0xFF34D399).copy(alpha = 0.36f * beamFade),
+                    Color(0xFF059669).copy(alpha = 0.16f * beamFade)
+                ),
+                startY = ufoY,
+                endY = topLeft.y + cellSize
+            )
+        )
+
+        // Glowing target rings on the square floor
+        drawOval(
+            color = Color(0xFF6EE7B7).copy(alpha = 0.85f * beamFade),
+            topLeft = Offset(center.x - cellSize * 0.46f, center.y + cellSize * 0.20f),
+            size = Size(cellSize * 0.92f, cellSize * 0.28f),
+            style = Stroke(width = 3f)
+        )
+
+        // Rising tractor-beam sparkles & scan rings
+        for (i in 0 until 6) {
+            val phase = ((mp * 3.8f + i / 6f) % 1f)
+            val ry = (topLeft.y + cellSize * 0.86f) - phase * ((topLeft.y + cellSize * 0.86f) - (ufoY + cellSize * 0.12f))
+            val halfW = cellSize * (0.48f - 0.26f * phase)
+            drawLine(
+                color = Color(0xFF6EE7B7).copy(alpha = 0.65f * beamFade * sin(phase * PI).toFloat()),
+                start = Offset(ufoX - halfW, ry),
+                end = Offset(ufoX + halfW, ry),
+                strokeWidth = 2.2f,
+                cap = StrokeCap.Round
+            )
+        }
+        for (i in 0 until 14) {
+            val phase = ((mp * 3.2f + i * 0.19f) % 1f)
+            val px = center.x + sin(i * 2.1f + mp * 8f) * cellSize * (0.38f - 0.20f * phase)
+            val py = (topLeft.y + cellSize * 0.88f) - phase * ((topLeft.y + cellSize * 0.88f) - ufoY)
+            drawCircle(
+                color = Color(0xFFA7F3D0).copy(alpha = 0.85f * beamFade * sin(phase * PI).toFloat()),
+                radius = cellSize * 0.032f,
+                center = Offset(px, py)
+            )
+        }
+    }
+
+    // Draw the metallic flying saucer
+    val saucerW = cellSize * 1.18f
+    val saucerH = cellSize * 0.34f
+    rotate(degrees = tiltDeg, pivot = Offset(ufoX, ufoY)) {
+        // Soft underside beam glow
+        drawCircle(
+            color = Color(0xFF34D399).copy(alpha = 0.35f),
+            radius = cellSize * 0.45f,
+            center = Offset(ufoX, ufoY + saucerH * 0.4f)
+        )
+        // Glass dome
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFA7F3D0), Color(0xFF10B981), Color(0xFF065F46)),
+                startY = ufoY - saucerH * 0.95f,
+                endY = ufoY
+            ),
+            topLeft = Offset(ufoX - saucerW * 0.26f, ufoY - saucerH * 0.92f),
+            size = Size(saucerW * 0.52f, saucerH * 1.12f)
+        )
+        // Main metallic hull
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFF4F4F5), Color(0xFF94A3B8), Color(0xFF334155)),
+                startY = ufoY - saucerH * 0.45f,
+                endY = ufoY + saucerH * 0.55f
+            ),
+            topLeft = Offset(ufoX - saucerW / 2f, ufoY - saucerH * 0.40f),
+            size = Size(saucerW, saucerH)
+        )
+        drawOval(
+            color = Color(0xFFE2E8F0).copy(alpha = 0.7f),
+            topLeft = Offset(ufoX - saucerW / 2f, ufoY - saucerH * 0.40f),
+            size = Size(saucerW, saucerH),
+            style = Stroke(width = 1.8f)
+        )
+        // 5 cycling glowing rim lights
+        for (i in 0 until 5) {
+            val frac = (i - 2) / 2f
+            val lx = ufoX + frac * saucerW * 0.36f
+            val ly = ufoY + saucerH * 0.14f + (1f - frac * frac) * saucerH * 0.12f
+            val active = ((mp * 14f).toInt() % 5) == i
+            drawCircle(
+                color = if (active) Color(0xFFFFFFFF) else Color(0xFF34D399),
+                radius = cellSize * (if (active) 0.052f else 0.036f),
+                center = Offset(lx, ly)
+            )
+        }
+    }
+
+    // Small glowing abduction hatch flash when beam closes
+    if (mp in 0.70f..0.82f) {
+        val ft = sin(((mp - 0.70f) / 0.12f) * PI).toFloat()
+        drawCircle(
+            color = Color.White.copy(alpha = 0.90f * ft),
+            radius = cellSize * 0.35f * ft,
+            center = Offset(ufoX, ufoY + cellSize * 0.08f)
+        )
+    }
+}
+
+// -------------------------------------------------------------------------
+// 4. SLICE (Laser katana slash splits the king cleanly in two)
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawSlicedKing(
+    piece: Piece,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float,
+    customization: PieceCustomization
+) {
+    if (mp < 0.22f) {
+        translate(left = topLeft.x, top = topLeft.y) {
+            drawChessPiece(piece, cellSize, customization)
+        }
+        return
+    }
+    val splitT = ((mp - 0.22f) / 0.66f).coerceIn(0f, 1f)
+    val slide = 1f - (1f - splitT).pow(2.4f)
+    val fade = (1f - (mp - 0.72f).coerceAtLeast(0f) / 0.28f).coerceIn(0f, 1f)
+    if (fade <= 0.02f) return
+
+    val cx = topLeft.x + cellSize * 0.5f
+    val cy = topLeft.y + cellSize * 0.5f
+    val pad = cellSize * 0.8f
+
+    // Diagonal cut runs from lower-left to upper-right across the king's torso
+    val topClip = Path().apply {
+        moveTo(cx - pad, cy - pad)
+        lineTo(cx + pad, cy - pad)
+        lineTo(cx + pad, cy - cellSize * 0.26f)
+        lineTo(cx - pad, cy + cellSize * 0.28f)
+        close()
+    }
+    val bottomClip = Path().apply {
+        moveTo(cx - pad, cy + cellSize * 0.28f)
+        lineTo(cx + pad, cy - cellSize * 0.26f)
+        lineTo(cx + pad, cy + pad)
+        lineTo(cx - pad, cy + pad)
+        close()
+    }
+
+    // Upper half slides up-right & rotates
+    val upDx = cellSize * 0.26f * slide
+    val upDy = -cellSize * 0.20f * slide
+    rotate(degrees = 14f * slide, pivot = Offset(cx + upDx, cy + upDy)) {
+        translate(left = upDx, top = upDy) {
+            clipPath(topClip) {
+                translate(left = topLeft.x, top = topLeft.y) {
+                    drawChessPiece(piece, cellSize, customization)
+                }
+            }
+        }
+    }
+
+    // Lower half kicks slightly down-left
+    val dnDx = -cellSize * 0.14f * slide
+    val dnDy = cellSize * 0.08f * slide
+    rotate(degrees = -9f * slide, pivot = Offset(cx + dnDx, cy + dnDy + cellSize * 0.25f)) {
+        translate(left = dnDx, top = dnDy) {
+            clipPath(bottomClip) {
+                translate(left = topLeft.x, top = topLeft.y) {
+                    drawChessPiece(piece, cellSize, customization)
+                }
+            }
+        }
+    }
+
+    // Soft rose fade veil when dissolving away at the tail end
+    if (fade < 0.98f) {
+        drawCircle(
+            color = Color(0xFF000000).copy(alpha = (1f - fade) * 0.65f),
+            radius = cellSize * 0.72f,
+            center = Offset(cx, cy)
+        )
+    }
+}
+
+private fun DrawScope.drawSliceOverlay(center: Offset, cellSize: Float, mp: Float) {
+    // Blazing diagonal blade slash across the king
+    if (mp in 0.08f..0.42f) {
+        val slashT = ((mp - 0.08f) / 0.14f).coerceIn(0f, 1f)
+        val fade = (1f - (mp - 0.22f).coerceAtLeast(0f) / 0.20f).coerceIn(0f, 1f)
+        val start = Offset(center.x - cellSize * 1.15f, center.y + cellSize * 0.42f)
+        val fullEnd = Offset(center.x + cellSize * 1.15f, center.y - cellSize * 0.42f)
+        val currEnd = Offset(
+            start.x + (fullEnd.x - start.x) * slashT,
+            start.y + (fullEnd.y - start.y) * slashT
+        )
+        // Wide crimson outer glow
+        drawLine(
+            color = Color(0xFFF43F5E).copy(alpha = 0.72f * fade),
+            start = start,
+            end = currEnd,
+            strokeWidth = cellSize * 0.20f * fade,
+            cap = StrokeCap.Round
+        )
+        // White-hot laser blade core
+        drawLine(
+            color = Color.White.copy(alpha = 0.96f * fade),
+            start = start,
+            end = currEnd,
+            strokeWidth = cellSize * 0.065f * fade,
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Shockwave ring on impact
+    drawShockwaveRing(center, cellSize, mp, start = 0.16f, duration = 0.38f, maxRadius = 3.2f, color = Color(0xFFF43F5E), widthFrac = 0.07f)
+
+    // Seam sparks shooting out along the diagonal cut line
+    if (mp >= 0.18f) {
+        val elapsed = ((mp - 0.18f) / 0.65f).coerceIn(0f, 1f)
+        val cutAngle = -0.35f // matches slash slope
+        for (i in 0 until 20) {
+            val side = if (i % 2 == 0) 1f else -1f
+            val spread = ((i / 2) / 10f - 0.5f) * 0.48f
+            val angle = cutAngle + spread + (if (side < 0f) PI.toFloat() else 0f)
+            val speed = cellSize * (0.85f + (i % 4) * 0.45f)
+            val dist = speed * (1f - (1f - elapsed).pow(2.2f))
+            val sx = center.x + cos(angle) * dist
+            val sy = center.y + sin(angle) * dist
+            val alpha = (1f - elapsed).coerceIn(0f, 1f)
+            drawLine(
+                color = (if (i % 3 == 0) Color.White else Color(0xFFF43F5E)).copy(alpha = 0.92f * alpha),
+                start = Offset(sx, sy),
+                end = Offset(sx - cos(angle) * cellSize * 0.14f * alpha, sy - sin(angle) * cellSize * 0.14f * alpha),
+                strokeWidth = 3f * alpha + 1f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+// -------------------------------------------------------------------------
+// 5. BURN (Roaring flames, magma cracks & king disintegrating into ash)
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawBurningKing(
+    piece: Piece,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float,
+    customization: PieceCustomization
+) {
+    // King burns down from top to bottom between mp 0.16..0.76
+    val meltT = ((mp - 0.16f) / 0.60f).coerceIn(0f, 1f)
+    if (meltT >= 0.98f) return
+    val visibleTop = topLeft.y + cellSize * meltT * 0.88f
+    clipRect(
+        left = topLeft.x,
+        top = visibleTop,
+        right = topLeft.x + cellSize,
+        bottom = topLeft.y + cellSize
+    ) {
+        translate(left = topLeft.x, top = topLeft.y + cellSize * meltT * 0.08f) {
+            drawChessPiece(piece, cellSize, customization)
+        }
+    }
+    // Glowing molten burn line right across the disintegrating edge
+    if (meltT > 0.02f) {
+        val edgeY = visibleTop + 2f
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color(0xFFFB923C), Color(0xFFFEF08A), Color(0xFFFB923C), Color.Transparent),
+                startX = topLeft.x + cellSize * 0.10f,
+                endX = topLeft.x + cellSize * 0.90f
+            ),
+            start = Offset(topLeft.x + cellSize * 0.12f, edgeY),
+            end = Offset(topLeft.x + cellSize * 0.88f, edgeY),
+            strokeWidth = cellSize * 0.08f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+private fun DrawScope.drawBurnOverlay(
+    center: Offset,
+    topLeft: Offset,
+    cellSize: Float,
+    mp: Float
+) {
+    // Scorched floor glow & glowing magma ring
+    val scorchAlpha = (mp / 0.25f).coerceIn(0f, 1f) * 0.72f
+    drawRoundRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFB923C).copy(alpha = 0.68f * scorchAlpha * (1f - mp * 0.35f)),
+                Color(0xFF991B1B).copy(alpha = 0.55f * scorchAlpha),
+                Color(0xFF1C0A06).copy(alpha = 0.65f * scorchAlpha)
+            ),
+            center = Offset(center.x, topLeft.y + cellSize * 0.76f),
+            radius = cellSize * 0.72f
+        ),
+        topLeft = topLeft,
+        size = Size(cellSize, cellSize),
+        cornerRadius = CornerRadius(4f, 4f)
+    )
+
+    // Animated roaring flame tongues
+    val flameIntensity = when {
+        mp < 0.18f -> (mp / 0.18f)
+        mp < 0.66f -> 1f
+        else -> (1f - (mp - 0.66f) / 0.34f)
+    }.coerceIn(0f, 1f)
+
+    if (flameIntensity > 0.04f) {
+        val baseY = topLeft.y + cellSize * 0.90f
+        for (tongue in FLAME_TONGUES) {
+            val flicker = 0.78f + 0.24f * sin(mp * tongue.speed + tongue.phase)
+            val h = cellSize * tongue.maxHeightFrac * flameIntensity * flicker
+            val w = cellSize * tongue.widthFrac
+            val fx = center.x + tongue.offsetX * cellSize
+            val sway = sin(mp * (tongue.speed * 0.7f) + tongue.phase) * cellSize * 0.08f
+
+            // Outer deep crimson-orange flame
+            val outer = Path().apply {
+                moveTo(fx - w * 0.55f, baseY)
+                quadraticTo(fx - w * 0.45f, baseY - h * 0.55f, fx + sway, baseY - h)
+                quadraticTo(fx + w * 0.45f, baseY - h * 0.55f, fx + w * 0.55f, baseY)
+                close()
+            }
+            drawPath(
+                path = outer,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFEF08A), Color(0xFFFB923C), Color(0xFFDC2626)),
+                    startY = baseY - h,
+                    endY = baseY
+                ),
+                alpha = 0.86f * flameIntensity
+            )
+
+            // Bright yellow-white inner tongue
+            val inner = Path().apply {
+                moveTo(fx - w * 0.28f, baseY)
+                quadraticTo(fx - w * 0.18f, baseY - h * 0.35f, fx + sway * 0.6f, baseY - h * 0.62f)
+                quadraticTo(fx + w * 0.18f, baseY - h * 0.35f, fx + w * 0.28f, baseY)
+                close()
+            }
+            drawPath(
+                path = inner,
+                color = Color(0xFFFEF9C3).copy(alpha = 0.80f * flameIntensity)
+            )
+        }
+    }
+
+    // 28 rising embers & dark drifting ash flakes
+    for (mote in EFFECT_MOTES) {
+        val t = ((mp - mote.delay * 0.6f) / (1f - mote.delay * 0.6f)).coerceIn(0f, 1f)
+        if (t <= 0f) continue
+        val sway = sin(t * 9f + mote.angleRad) * cellSize * 0.22f
+        val mx = center.x + cos(mote.angleRad) * cellSize * 0.42f + sway
+        val my = (topLeft.y + cellSize * 0.85f) - t * cellSize * (1.25f + mote.speedCells * 0.55f)
+        val alpha = sin(t * PI).toFloat().coerceIn(0f, 1f)
+        val color = when (mote.tone) {
+            0 -> Color(0xFFFEF08A)
+            1 -> Color(0xFFFB923C)
+            else -> Color(0xFF52525B)
+        }
+        drawCircle(
+            color = color.copy(alpha = 0.90f * alpha),
+            radius = mote.radiusFrac * cellSize * (0.6f + 0.5f * (1f - t)),
+            center = Offset(mx, my)
+        )
+    }
+
+    // Heatwave pulse ring
+    drawShockwaveRing(center, cellSize, mp, start = 0.12f, duration = 0.46f, maxRadius = 3.6f, color = Color(0xFFFB923C), widthFrac = 0.06f)
+}
+
+// -------------------------------------------------------------------------
+// Shared helpers
+// -------------------------------------------------------------------------
+
+private fun DrawScope.drawKingCracks(topLeft: Offset, cellSize: Float, progress: Float) {
+    val cx = topLeft.x + cellSize * 0.5f
+    val cy = topLeft.y + cellSize * 0.5f
+    val crackColor = Color(0xFFFBBF24).copy(alpha = 0.95f * progress)
+    val glowColor = Color(0xFFEF4444).copy(alpha = 0.85f * progress)
+
+    val cracks = listOf(
+        listOf(Offset(cx, cy - cellSize * 0.30f), Offset(cx - cellSize * 0.06f, cy - cellSize * 0.08f), Offset(cx + cellSize * 0.08f, cy + cellSize * 0.12f), Offset(cx - cellSize * 0.04f, cy + cellSize * 0.34f)),
+        listOf(Offset(cx - cellSize * 0.06f, cy - cellSize * 0.08f), Offset(cx - cellSize * 0.24f, cy + cellSize * 0.02f)),
+        listOf(Offset(cx + cellSize * 0.05f, cy + cellSize * 0.06f), Offset(cx + cellSize * 0.25f, cy - cellSize * 0.05f))
+    )
+    for (pts in cracks) {
+        val path = Path().apply {
+            pts.forEachIndexed { idx, p ->
+                if (idx == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+            }
+        }
+        drawPath(path, color = glowColor, style = Stroke(width = 7f, cap = StrokeCap.Round))
+        drawPath(path, color = crackColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
+    }
+}
+
+fun DrawScope.drawShockwaveRing(
+    center: Offset,
+    cellSize: Float,
+    masterProgress: Float,
+    start: Float,
+    duration: Float,
+    maxRadius: Float,
+    color: Color,
+    widthFrac: Float
+) {
+    val local = ((masterProgress - start) / duration).coerceIn(0f, 1f)
+    if (local <= 0f || local >= 1f) return
+    val eased = 1f - (1f - local) * (1f - local)
+    val fade = (1f - local).coerceIn(0f, 1f)
+    drawCircle(
+        color = color.copy(alpha = 0.85f * fade),
+        radius = cellSize * (0.35f + maxRadius * eased),
+        center = center,
+        style = Stroke(width = cellSize * widthFrac * fade)
+    )
+}

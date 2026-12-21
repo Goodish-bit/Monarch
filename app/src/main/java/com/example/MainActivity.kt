@@ -231,6 +231,7 @@ private fun AuthenticatedMonarchApp(
     val darkMode = profile?.darkMode ?: localPrefs.darkMode
     val boardTheme = profile?.boardTheme?.let { BoardTheme.fromNameSafe(it) } ?: localPrefs.boardTheme
     val pieceCustomization = localPrefs.pieceCustomization
+    val checkmateEffect = localPrefs.checkmateEffect
     val soundEnabled = profile?.soundEnabled ?: localPrefs.soundEnabled
     val hapticsEnabled = profile?.hapticsEnabled ?: localPrefs.hapticsEnabled
     val notificationsEnabled = profile?.notificationsEnabled ?: localPrefs.notificationsEnabled
@@ -294,6 +295,7 @@ private fun AuthenticatedMonarchApp(
                         playerRating = profile?.rating ?: 1200L,
                         boardTheme = boardTheme,
                         pieceCustomization = pieceCustomization,
+                        checkmateEffect = checkmateEffect,
                         soundEnabled = soundEnabled,
                         onSquareTap = viewModel::onActiveSquareTap,
                         onSelectPromotion = viewModel::selectPromotion,
@@ -310,6 +312,7 @@ private fun AuthenticatedMonarchApp(
                         onSelectPieceStyle = viewModel::setPieceStyle,
                         onSelectLightTint = viewModel::setLightPieceTint,
                         onSelectDarkTint = viewModel::setDarkPieceTint,
+                        onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                         onRematch = viewModel::rematchActiveGame,
                         onAnalyze = {
                             viewModel.openActiveGameInAnalysis()
@@ -395,6 +398,7 @@ private fun AuthenticatedMonarchApp(
                                                 profile = profile,
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
+                                                checkmateEffect = checkmateEffect,
                                                 onSelectPuzzle = viewModel::selectPuzzle,
                                                 onStartRush = viewModel::startTacticalRush,
                                                 onSquareTap = viewModel::onPuzzleSquareTap,
@@ -408,6 +412,7 @@ private fun AuthenticatedMonarchApp(
                                                 coachState = aiCoachState,
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
+                                                checkmateEffect = checkmateEffect,
                                                 onSquareTap = viewModel::onAnalysisSquareTap,
                                                 onStepTo = viewModel::analysisStepTo,
                                                 onToggleArrow = viewModel::toggleAnalysisArrow,
@@ -429,6 +434,7 @@ private fun AuthenticatedMonarchApp(
                                                 darkMode = darkMode,
                                                 boardTheme = boardTheme,
                                                 pieceCustomization = pieceCustomization,
+                                                checkmateEffect = checkmateEffect,
                                                 soundEnabled = soundEnabled,
                                                 hapticsEnabled = hapticsEnabled,
                                                 notificationsEnabled = notificationsEnabled,
@@ -438,6 +444,7 @@ private fun AuthenticatedMonarchApp(
                                                 onSelectPieceStyle = viewModel::setPieceStyle,
                                                 onSelectLightTint = viewModel::setLightPieceTint,
                                                 onSelectDarkTint = viewModel::setDarkPieceTint,
+                                                onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                                                 onSetSound = viewModel::setSoundEnabled,
                                                 onSetHaptics = viewModel::setHapticsEnabled,
                                                 onSetNotifications = viewModel::setNotificationsEnabled,

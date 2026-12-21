@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,9 +38,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
+import com.example.chess.CheckmateEffect
 import com.example.chess.ChessBoard
 import com.example.chess.ChessMove
 import com.example.chess.GameStatus
+import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.Square
@@ -51,62 +52,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-private data class KingShard(
-    val startX: Float,   // normalized inside cell [-0.3, 0.3]
-    val startY: Float,   // normalized inside cell [-0.42, 0.38]
-    val velX: Float,     // cell units per normalized time
-    val velY: Float,     // negative = upward pop
-    val spinDeg: Float,  // total rotation degrees
-    val sizeFrac: Float, // relative to cellSize
-    val points: List<Offset>, // unit polygon vertices around (0,0)
-    val delay: Float,    // slight stagger 0..0.14
-    val isAccent: Boolean
-)
-
-private data class CrumbleMote(
-    val angleRad: Float,
-    val speedCells: Float,
-    val driftYCells: Float,
-    val radiusFrac: Float,
-    val delay: Float,
-    val tone: Int // 0 = gold, 1 = crimson, 2 = dust/white
-)
-
-private val KING_SHARDS: List<KingShard> = listOf(
-    // Crown cross & finial shards (fly up & outward first)
-    KingShard(0.00f, -0.36f, -0.32f, -1.05f, -310f, 0.10f, listOf(Offset(-0.4f, -0.9f), Offset(0.5f, -0.6f), Offset(0.3f, 0.8f), Offset(-0.6f, 0.5f)), 0.00f, true),
-    KingShard(0.04f, -0.30f, 0.55f, -0.95f, 290f, 0.09f, listOf(Offset(0f, -0.9f), Offset(0.8f, 0.1f), Offset(0.2f, 0.8f), Offset(-0.7f, 0.2f)), 0.01f, false),
-    KingShard(-0.14f, -0.22f, -0.88f, -0.78f, -240f, 0.12f, listOf(Offset(-0.8f, -0.5f), Offset(0.6f, -0.7f), Offset(0.7f, 0.4f), Offset(-0.4f, 0.7f)), 0.02f, false),
-    KingShard(0.14f, -0.20f, 0.92f, -0.72f, 260f, 0.12f, listOf(Offset(-0.5f, -0.8f), Offset(0.8f, -0.2f), Offset(0.5f, 0.7f), Offset(-0.6f, 0.4f)), 0.02f, true),
-    // Upper torso / shoulders
-    KingShard(-0.18f, -0.06f, -1.02f, -0.45f, -200f, 0.13f, listOf(Offset(-0.7f, -0.7f), Offset(0.7f, -0.4f), Offset(0.5f, 0.6f), Offset(-0.8f, 0.5f)), 0.04f, false),
-    KingShard(-0.04f, -0.04f, -0.35f, -0.62f, 185f, 0.13f, listOf(Offset(-0.5f, -0.8f), Offset(0.6f, -0.6f), Offset(0.8f, 0.5f), Offset(-0.4f, 0.8f)), 0.05f, false),
-    KingShard(0.08f, -0.05f, 0.38f, -0.58f, -195f, 0.12f, listOf(Offset(-0.6f, -0.6f), Offset(0.7f, -0.7f), Offset(0.5f, 0.7f), Offset(-0.5f, 0.6f)), 0.04f, false),
-    KingShard(0.20f, -0.02f, 1.08f, -0.36f, 230f, 0.12f, listOf(Offset(-0.4f, -0.8f), Offset(0.8f, -0.4f), Offset(0.6f, 0.6f), Offset(-0.7f, 0.3f)), 0.05f, false),
-    // Mid body
-    KingShard(-0.12f, 0.10f, -0.72f, -0.25f, -165f, 0.13f, listOf(Offset(-0.8f, -0.4f), Offset(0.4f, -0.8f), Offset(0.8f, 0.4f), Offset(-0.3f, 0.8f)), 0.06f, false),
-    KingShard(0.00f, 0.12f, 0.14f, -0.32f, 150f, 0.14f, listOf(Offset(-0.7f, -0.6f), Offset(0.7f, -0.5f), Offset(0.6f, 0.7f), Offset(-0.6f, 0.6f)), 0.07f, true),
-    KingShard(0.14f, 0.12f, 0.76f, -0.20f, 195f, 0.13f, listOf(Offset(-0.5f, -0.7f), Offset(0.8f, -0.3f), Offset(0.4f, 0.8f), Offset(-0.7f, 0.5f)), 0.06f, false),
-    // Base plinth crumble (slides slightly & tumbles down)
-    KingShard(-0.22f, 0.25f, -0.68f, 0.05f, -135f, 0.12f, listOf(Offset(-0.9f, -0.4f), Offset(0.6f, -0.5f), Offset(0.7f, 0.5f), Offset(-0.8f, 0.5f)), 0.08f, false),
-    KingShard(-0.08f, 0.28f, -0.28f, 0.08f, -95f, 0.13f, listOf(Offset(-0.7f, -0.5f), Offset(0.7f, -0.4f), Offset(0.8f, 0.5f), Offset(-0.6f, 0.5f)), 0.09f, false),
-    KingShard(0.06f, 0.28f, 0.30f, 0.06f, 110f, 0.13f, listOf(Offset(-0.6f, -0.5f), Offset(0.8f, -0.4f), Offset(0.6f, 0.5f), Offset(-0.8f, 0.4f)), 0.09f, false),
-    KingShard(0.22f, 0.26f, 0.72f, 0.04f, 140f, 0.12f, listOf(Offset(-0.7f, -0.4f), Offset(0.8f, -0.5f), Offset(0.7f, 0.5f), Offset(-0.6f, 0.5f)), 0.08f, false),
-    KingShard(0.00f, 0.34f, -0.05f, 0.15f, 75f, 0.11f, listOf(Offset(-0.8f, -0.3f), Offset(0.8f, -0.3f), Offset(0.6f, 0.5f), Offset(-0.7f, 0.5f)), 0.11f, true)
-)
-
-private val CRUMBLE_MOTES: List<CrumbleMote> = List(24) { i ->
-    val angle = (2.0 * PI * i / 24.0 + (i % 3) * 0.11).toFloat()
-    CrumbleMote(
-        angleRad = angle,
-        speedCells = 0.75f + (i % 5) * 0.42f,
-        driftYCells = -0.35f - (i % 4) * 0.18f,
-        radiusFrac = 0.032f + (i % 3) * 0.018f,
-        delay = (i % 6) * 0.035f,
-        tone = i % 3
-    )
-}
-
 @Composable
 fun ChessBoardView(
     board: ChessBoard,
@@ -115,6 +60,7 @@ fun ChessBoardView(
     legalMoves: List<ChessMove>,
     lastMove: ChessMove?,
     pieceCustomization: PieceCustomization = PieceCustomization(),
+    checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     bestMoveArrow: ChessMove? = null,
     hintMoveArrow: ChessMove? = null,
     flipped: Boolean = false,
@@ -159,34 +105,36 @@ fun ChessBoardView(
         label = "winnerGlow"
     )
 
-    // Smooth 2.1s cinematic checkmate sequence (impact shake -> king cracks -> crumbles into shards -> dust settles)
+    // Cinematic checkmate timeline driven by selected CheckmateEffect
     val mateProgress = remember { Animatable(0f) }
-    LaunchedEffect(isCheckmate, board) {
+    LaunchedEffect(isCheckmate, board, checkmateEffect) {
         if (isCheckmate) {
             mateProgress.snapTo(0f)
             mateProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 2100, easing = LinearEasing)
+                animationSpec = tween(durationMillis = checkmateEffect.durationMs, easing = LinearEasing)
             )
         } else {
             mateProgress.snapTo(0f)
         }
     }
 
-    // Tactile slide + lift animation for every moved piece (plus simultaneous rook animation on castling & capture ripple)
+    // Lifted move animation; on SLOW_TIME checkmate, the winning move itself enters bullet-time!
     val slideProgress = remember { Animatable(1f) }
     val impactProgress = remember { Animatable(1f) }
-    LaunchedEffect(lastMove) {
+    LaunchedEffect(lastMove, isCheckmate, checkmateEffect) {
         if (lastMove != null) {
             slideProgress.snapTo(0f)
             impactProgress.snapTo(0f)
+            val isSlowMateMove = isCheckmate && checkmateEffect == CheckmateEffect.SLOW_TIME
+            val slideDuration = if (isSlowMateMove) 1050 else 270
             slideProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing)
             )
             impactProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = if (isSlowMateMove) 600 else 360, easing = FastOutSlowInEasing)
             )
         } else {
             slideProgress.snapTo(1f)
@@ -194,15 +142,8 @@ fun ChessBoardView(
         }
     }
 
-    // Crisp decaying micro-shake on checkmate impact (first ~24% of sequence)
-    val shakeIntensity = if (isCheckmate && mateProgress.value in 0.01f..0.28f) {
-        val k = 1f - ((mateProgress.value - 0.01f) / 0.27f)
-        k * k
-    } else 0f
-    val shakeX = if (shakeIntensity > 0f) sin(mateProgress.value * 95f) * 14f * shakeIntensity else 0f
-    val shakeY = if (shakeIntensity > 0f) cos(mateProgress.value * 115f) * 9f * shakeIntensity else 0f
+    val shakeOffset = if (isCheckmate) checkmateShakeOffset(checkmateEffect, mateProgress.value) else Offset.Zero
 
-    // Castling rook coordinates so both pieces slide smoothly together
     val castleRookMove: Pair<Square, Square>? = remember(lastMove) {
         when {
             lastMove == null -> null
@@ -217,13 +158,13 @@ fun ChessBoardView(
         modifier = modifier
             .aspectRatio(1f)
             .graphicsLayer {
-                translationX = shakeX
-                translationY = shakeY
+                translationX = shakeOffset.x
+                translationY = shakeOffset.y
             }
             .clip(shape)
             .border(
                 width = 1.5.dp,
-                color = if (isCheckmate) Color(0xFFEF4444).copy(alpha = 0.72f) else tokens.borderTop,
+                color = if (isCheckmate) checkmateEffect.accentColor.copy(alpha = 0.78f) else tokens.borderTop,
                 shape = shape
             )
             .testTag("chess_board")
@@ -286,11 +227,12 @@ fun ChessBoardView(
 
                     // Pulsing check highlight
                     if (inCheckSquare == sq) {
+                        val pulseColor = if (isCheckmate) checkmateEffect.accentColor else Color(0xFFEF4444)
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFEF4444).copy(alpha = checkAlpha),
-                                    Color(0xFF991B1B).copy(alpha = checkAlpha * 0.25f),
+                                    pulseColor.copy(alpha = checkAlpha),
+                                    pulseColor.copy(alpha = checkAlpha * 0.22f),
                                     Color.Transparent
                                 ),
                                 center = topLeft + Offset(cellSize / 2f, cellSize / 2f),
@@ -348,9 +290,9 @@ fun ChessBoardView(
                 )
             }
 
-            // 3. Draw static pieces first, then animate moving piece(s) on top with arc lift & shadow
-            var movingPieceData: Triple<com.example.chess.Piece, Offset, Float>? = null
-            var movingRookData: Triple<com.example.chess.Piece, Offset, Float>? = null
+            // 3. Draw static pieces & animated mated king; lift moving pieces on top
+            var movingPieceData: Triple<Piece, Offset, Float>? = null
+            var movingRookData: Triple<Piece, Offset, Float>? = null
             val matedKingPiece = matedKingSquare?.let { board.get(it) }
 
             for (br in 0..7) {
@@ -386,19 +328,15 @@ fun ChessBoardView(
                         continue
                     }
 
-                    // Mated king cracks & tilts before shattering into shards at mp >= 0.22
                     if (isCheckmate && sq == matedKingSquare) {
-                        if (mp < 0.22f) {
-                            val crackT = (mp / 0.22f).coerceIn(0f, 1f)
-                            val wobble = sin(crackT * 42f) * 9f * crackT
-                            val pivot = restOffset + Offset(cellSize * 0.5f, cellSize * 0.78f)
-                            rotate(degrees = wobble, pivot = pivot) {
-                                translate(left = restOffset.x, top = restOffset.y) {
-                                    drawChessPiece(piece, cellSize, pieceCustomization)
-                                }
-                            }
-                            drawKingCracks(restOffset, cellSize, crackT)
-                        }
+                        drawMatedKingWithEffect(
+                            piece = piece,
+                            topLeft = restOffset,
+                            cellSize = cellSize,
+                            effect = checkmateEffect,
+                            mp = mp,
+                            customization = pieceCustomization
+                        )
                         continue
                     }
 
@@ -408,7 +346,29 @@ fun ChessBoardView(
                 }
             }
 
-            // Draw landing ripple / capture sparks right when a piece lands
+            // Slow-motion cyan trail behind the winning piece during SLOW_TIME checkmate
+            if (isCheckmate && checkmateEffect == CheckmateEffect.SLOW_TIME && lastMove != null && slideProgress.value < 1f) {
+                val p = slideProgress.value
+                val fromVr = if (flipped) 7 - lastMove.from.row else lastMove.from.row
+                val fromVc = if (flipped) 7 - lastMove.from.col else lastMove.from.col
+                val toVr = if (flipped) 7 - lastMove.to.row else lastMove.to.row
+                val toVc = if (flipped) 7 - lastMove.to.col else lastMove.to.col
+                val startC = Offset((fromVc + 0.5f) * cellSize, (fromVr + 0.5f) * cellSize)
+                val currC = Offset((fromVc + (toVc - fromVc) * p + 0.5f) * cellSize, (fromVr + (toVr - fromVr) * p + 0.5f) * cellSize)
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.65f), Color.White.copy(alpha = 0.85f)),
+                        start = startC,
+                        end = currC
+                    ),
+                    start = startC,
+                    end = currC,
+                    strokeWidth = cellSize * 0.24f * (1f - p * 0.35f),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            // Landing ripple / capture sparks on regular moves
             if (lastMove != null && impactProgress.value < 0.99f && !isCheckmate) {
                 val ip = impactProgress.value
                 val vr = if (flipped) 7 - lastMove.to.row else lastMove.to.row
@@ -479,133 +439,34 @@ fun ChessBoardView(
                 drawMoveArrow(move, cellSize, flipped, Color(0xE6FBBF24))
             }
 
-            // 6. Full cinematic checkmate effects: spotlight, triple shockwave, crumbling king shards & billowing dust
+            // 6. Selected checkmate finisher overlay (Slow Time, Shatter, UFO, Slice, Burn)
             if (isCheckmate && matedKingSquare != null) {
                 val vr = if (flipped) 7 - matedKingSquare.row else matedKingSquare.row
                 val vc = if (flipped) 7 - matedKingSquare.col else matedKingSquare.col
-                val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
-                val dimAlpha = (mp / 0.35f).coerceIn(0f, 1f) * 0.38f
-
-                // Spotlight vignette dimming non-mated squares
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = dimAlpha)
-                        ),
-                        center = center,
-                        radius = cellSize * 3.8f
-                    ),
-                    size = size
+                val topLeft = Offset(vc * cellSize, vr * cellSize)
+                val center = topLeft + Offset(cellSize * 0.5f, cellSize * 0.5f)
+                drawCheckmateOverlay(
+                    effect = checkmateEffect,
+                    center = center,
+                    topLeft = topLeft,
+                    cellSize = cellSize,
+                    matedKingPiece = matedKingPiece,
+                    mp = mp,
+                    matePulse = matePulse,
+                    pieceCustomization = pieceCustomization
                 )
-
-                // Crisp crimson lock-on frame on the mated king square
-                drawRect(
-                    color = Color(0xFFEF4444).copy(alpha = 0.92f),
-                    topLeft = Offset(vc * cellSize + 2f, vr * cellSize + 2f),
-                    size = Size(cellSize - 4f, cellSize - 4f),
-                    style = Stroke(width = 4f)
-                )
-
-                // Breathing halo ring around fallen king square
-                if (mp > 0.25f) {
-                    drawCircle(
-                        color = Color(0xFFEF4444).copy(alpha = 0.55f),
-                        radius = cellSize * 0.44f * matePulse,
-                        center = center,
-                        style = Stroke(width = 3f)
-                    )
-                }
-
-                // Bright white-gold shatter flash at the exact moment the king breaks (mp 0.19..0.34)
-                if (mp in 0.18f..0.38f) {
-                    val ft = (mp - 0.18f) / 0.20f
-                    val flashAlpha = sin(ft * PI).toFloat()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.92f * flashAlpha),
-                                Color(0xFFFBBF24).copy(alpha = 0.65f * flashAlpha),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = cellSize * (0.65f + 0.75f * ft)
-                        ),
-                        radius = cellSize * (0.65f + 0.75f * ft),
-                        center = center
-                    )
-                }
-
-                // Three staggered expanding shockwave rings radiating outward
-                drawShockwaveRing(center, cellSize, mp, start = 0.16f, duration = 0.36f, maxRadius = 3.2f, color = Color.White, widthFrac = 0.08f)
-                drawShockwaveRing(center, cellSize, mp, start = 0.20f, duration = 0.48f, maxRadius = 4.6f, color = Color(0xFFEF4444), widthFrac = 0.10f)
-                drawShockwaveRing(center, cellSize, mp, start = 0.28f, duration = 0.52f, maxRadius = 4.0f, color = Color(0xFFFBBF24), widthFrac = 0.06f)
-
-                // CRUMBLING KING SHARDS (physics gravity + rotation + user's exact piece tint!)
-                if (mp >= 0.22f && matedKingPiece != null) {
-                    val tint = pieceCustomization.tintFor(matedKingPiece.color)
-                    val baseFill = tint.fill
-                    val baseStroke = tint.stroke
-                    val elapsed = ((mp - 0.22f) / 0.78f).coerceIn(0f, 1f)
-
-                    for (shard in KING_SHARDS) {
-                        val t = ((elapsed - shard.delay) / (1f - shard.delay)).coerceIn(0f, 1f)
-                        if (t <= 0f) continue
-                        val gravity = 2.65f
-                        val sx = center.x + (shard.startX + shard.velX * t) * cellSize
-                        val sy = center.y + (shard.startY + shard.velY * t + 0.5f * gravity * t * t) * cellSize
-                        val alpha = (1f - (t - 0.62f).coerceAtLeast(0f) / 0.38f).coerceIn(0f, 1f)
-                        val r = shard.sizeFrac * cellSize
-                        val shardColor = if (shard.isAccent) Color(0xFFFBBF24).copy(alpha = alpha) else baseFill.copy(alpha = alpha)
-                        val edgeColor = if (shard.isAccent) Color(0xFFEF4444).copy(alpha = alpha) else baseStroke.copy(alpha = alpha)
-
-                        rotate(degrees = shard.spinDeg * t, pivot = Offset(sx, sy)) {
-                            val poly = Path().apply {
-                                shard.points.forEachIndexed { idx, pt ->
-                                    val px = sx + pt.x * r
-                                    val py = sy + pt.y * r
-                                    if (idx == 0) moveTo(px, py) else lineTo(px, py)
-                                }
-                                close()
-                            }
-                            drawPath(poly, color = shardColor)
-                            drawPath(poly, color = edgeColor, style = Stroke(width = 2f))
-                        }
-                    }
-
-                    // 24 billowing dust, ember & gold motes radiating outward
-                    for (mote in CRUMBLE_MOTES) {
-                        val t = ((elapsed - mote.delay) / (1f - mote.delay)).coerceIn(0f, 1f)
-                        if (t <= 0f) continue
-                        val dist = mote.speedCells * cellSize * (1f - (1f - t) * (1f - t))
-                        val mx = center.x + cos(mote.angleRad) * dist
-                        val my = center.y + sin(mote.angleRad) * dist + mote.driftYCells * cellSize * t
-                        val alpha = ((1f - t) * 0.92f).coerceIn(0f, 1f)
-                        val color = when (mote.tone) {
-                            0 -> Color(0xFFFBBF24)
-                            1 -> Color(0xFFEF4444)
-                            else -> Color.White
-                        }
-                        drawCircle(
-                            color = color.copy(alpha = alpha),
-                            radius = mote.radiusFrac * cellSize * (0.5f + 0.5f * (1f - t)),
-                            center = Offset(mx, my)
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 private fun DrawScope.drawLiftedPiece(
-    piece: com.example.chess.Piece,
+    piece: Piece,
     offset: Offset,
     cellSize: Float,
     lift: Float,
     customization: PieceCustomization
 ) {
-    // Soft grounded shadow underneath airborne moving piece
     if (lift > 0.02f) {
         drawCircle(
             color = Color.Black.copy(alpha = 0.28f * lift),
@@ -620,50 +481,6 @@ private fun DrawScope.drawLiftedPiece(
             drawChessPiece(piece, cellSize, customization)
         }
     }
-}
-
-private fun DrawScope.drawKingCracks(topLeft: Offset, cellSize: Float, progress: Float) {
-    val cx = topLeft.x + cellSize * 0.5f
-    val cy = topLeft.y + cellSize * 0.5f
-    val crackColor = Color(0xFFFBBF24).copy(alpha = 0.95f * progress)
-    val glowColor = Color(0xFFEF4444).copy(alpha = 0.85f * progress)
-
-    val cracks = listOf(
-        listOf(Offset(cx, cy - cellSize * 0.30f), Offset(cx - cellSize * 0.06f, cy - cellSize * 0.08f), Offset(cx + cellSize * 0.08f, cy + cellSize * 0.12f), Offset(cx - cellSize * 0.04f, cy + cellSize * 0.34f)),
-        listOf(Offset(cx - cellSize * 0.06f, cy - cellSize * 0.08f), Offset(cx - cellSize * 0.24f, cy + cellSize * 0.02f)),
-        listOf(Offset(cx + cellSize * 0.05f, cy + cellSize * 0.06f), Offset(cx + cellSize * 0.25f, cy - cellSize * 0.05f))
-    )
-    for (pts in cracks) {
-        val path = Path().apply {
-            pts.forEachIndexed { idx, p ->
-                if (idx == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-            }
-        }
-        drawPath(path, color = glowColor, style = Stroke(width = 7f, cap = StrokeCap.Round))
-        drawPath(path, color = crackColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
-    }
-}
-
-private fun DrawScope.drawShockwaveRing(
-    center: Offset,
-    cellSize: Float,
-    masterProgress: Float,
-    start: Float,
-    duration: Float,
-    maxRadius: Float,
-    color: Color,
-    widthFrac: Float
-) {
-    val local = ((masterProgress - start) / duration).coerceIn(0f, 1f)
-    if (local <= 0f || local >= 1f) return
-    val eased = 1f - (1f - local) * (1f - local)
-    val fade = (1f - local).coerceIn(0f, 1f)
-    drawCircle(
-        color = color.copy(alpha = 0.85f * fade),
-        radius = cellSize * (0.35f + maxRadius * eased),
-        center = center,
-        style = Stroke(width = cellSize * widthFrac * fade)
-    )
 }
 
 private fun DrawScope.drawMoveArrow(

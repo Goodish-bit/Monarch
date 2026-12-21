@@ -263,6 +263,55 @@ enum class PiecePreset(
     CRIMSON_DUO("Crimson", PieceStyle.MINIMAL_FLAT, PieceTint.IVORY, PieceTint.CRIMSON)
 }
 
+enum class CheckmateEffect(
+    val displayName: String,
+    val subtitle: String,
+    val durationMs: Int,
+    val dialogDelayMs: Long,
+    val accentColor: Color
+) {
+    SLOW_TIME(
+        displayName = "Slow Time",
+        subtitle = "Bullet-time slow motion & clock freeze",
+        durationMs = 2850,
+        dialogDelayMs = 2250L,
+        accentColor = Color(0xFF38BDF8)
+    ),
+    SHATTER(
+        displayName = "Shatter",
+        subtitle = "Cracks, flash & crumbling shards",
+        durationMs = 2150,
+        dialogDelayMs = 1650L,
+        accentColor = Color(0xFFFBBF24)
+    ),
+    UFO_ABDUCTION(
+        displayName = "UFO",
+        subtitle = "Tractor beam lifts the king away",
+        durationMs = 2650,
+        dialogDelayMs = 2150L,
+        accentColor = Color(0xFF34D399)
+    ),
+    SLICE(
+        displayName = "Slice",
+        subtitle = "Clean diagonal blade split",
+        durationMs = 2200,
+        dialogDelayMs = 1700L,
+        accentColor = Color(0xFFF43F5E)
+    ),
+    BURN(
+        displayName = "Burn",
+        subtitle = "Flames & embers turn it to ash",
+        durationMs = 2500,
+        dialogDelayMs = 1950L,
+        accentColor = Color(0xFFFB923C)
+    );
+
+    companion object {
+        fun fromNameSafe(name: String): CheckmateEffect =
+            entries.firstOrNull { it.name == name } ?: SLOW_TIME
+    }
+}
+
 enum class TimeControl(val label: String, val initialMs: Long, val incrementMs: Long) {
     BULLET_1_0("1+0 Bullet", 60_000L, 0L),
     BLITZ_3_2("3+2 Blitz", 180_000L, 2_000L),

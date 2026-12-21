@@ -401,6 +401,12 @@ class MonarchViewModel(
         }
     }
 
+    fun setCheckmateEffect(effect: com.example.chess.CheckmateEffect) {
+        viewModelScope.launch {
+            preferencesManager.save(checkmateEffect = effect)
+        }
+    }
+
     fun setSoundEnabled(enabled: Boolean) {
         soundManager.enabled = enabled
         viewModelScope.launch {

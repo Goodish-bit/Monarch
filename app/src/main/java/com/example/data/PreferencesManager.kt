@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.chess.BoardTheme
+import com.example.chess.CheckmateEffect
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
@@ -18,6 +19,7 @@ data class LocalPrefs(
     val darkMode: Boolean = true,
     val boardTheme: BoardTheme = BoardTheme.EMERALD_GLASS,
     val pieceCustomization: PieceCustomization = PieceCustomization(),
+    val checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true
@@ -29,6 +31,7 @@ class PreferencesManager(private val context: Context) {
     private val keyPieceStyle = stringPreferencesKey("piece_style")
     private val keyLightPieceTint = stringPreferencesKey("light_piece_tint")
     private val keyDarkPieceTint = stringPreferencesKey("dark_piece_tint")
+    private val keyCheckmateEffect = stringPreferencesKey("checkmate_effect")
     private val keySound = booleanPreferencesKey("sound_enabled")
     private val keyHaptics = booleanPreferencesKey("haptics_enabled")
     private val keyNotifications = booleanPreferencesKey("notifications_enabled")
@@ -42,6 +45,9 @@ class PreferencesManager(private val context: Context) {
                 lightTint = PieceTint.fromNameSafe(prefs[keyLightPieceTint] ?: PieceTint.PURE_WHITE.name, PieceTint.PURE_WHITE),
                 darkTint = PieceTint.fromNameSafe(prefs[keyDarkPieceTint] ?: PieceTint.SLATE_INK.name, PieceTint.SLATE_INK)
             ),
+            checkmateEffect = CheckmateEffect.fromNameSafe(
+                prefs[keyCheckmateEffect] ?: CheckmateEffect.SLOW_TIME.name
+            ),
             soundEnabled = prefs[keySound] ?: true,
             hapticsEnabled = prefs[keyHaptics] ?: true,
             notificationsEnabled = prefs[keyNotifications] ?: true
@@ -54,6 +60,7 @@ class PreferencesManager(private val context: Context) {
         pieceStyle: PieceStyle? = null,
         lightPieceTint: PieceTint? = null,
         darkPieceTint: PieceTint? = null,
+        checkmateEffect: CheckmateEffect? = null,
         soundEnabled: Boolean? = null,
         hapticsEnabled: Boolean? = null,
         notificationsEnabled: Boolean? = null
@@ -64,6 +71,7 @@ class PreferencesManager(private val context: Context) {
             pieceStyle?.let { prefs[keyPieceStyle] = it.name }
             lightPieceTint?.let { prefs[keyLightPieceTint] = it.name }
             darkPieceTint?.let { prefs[keyDarkPieceTint] = it.name }
+            checkmateEffect?.let { prefs[keyCheckmateEffect] = it.name }
             soundEnabled?.let { prefs[keySound] = it }
             hapticsEnabled?.let { prefs[keyHaptics] = it }
             notificationsEnabled?.let { prefs[keyNotifications] = it }
