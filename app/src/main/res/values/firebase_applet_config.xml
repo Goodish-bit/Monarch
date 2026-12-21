@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-gambitcr-cc36483a-8122-4430-bee6-26bcfc545b77</string>
+    <string name="recaptcha_site_key" translatable="false">6LfdHU0uAAAAAHdXaB4YDefN5F38VFzSPBvq8VZp</string>
+</resources>

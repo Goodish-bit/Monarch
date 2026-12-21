@@ -1,0 +1,544 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.FlipCameraAndroid
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.chess.BoardTheme
+import com.example.chess.PieceColor
+import com.example.chess.PieceType
+import com.example.chess.Square
+import com.example.ui.components.ChessBoardView
+import com.example.ui.components.GlassBadge
+import com.example.ui.components.GlassCard
+import com.example.ui.components.HorizontalEvalBar
+import com.example.ui.components.LiquidAuroraBackground
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalGlassTokens
+import com.example.util.PgnExporter
+import com.example.viewmodel.ActiveGameMode
+import com.example.viewmodel.ActiveGameState
+import java.util.Locale
+
+@Composable
+fun GameScreen(
+    game: ActiveGameState,
+    playerName: String,
+    playerRating: Long,
+    boardTheme: BoardTheme,
+    soundEnabled: Boolean,
+    onSquareTap: (Square) -> Unit,
+    onSelectPromotion: (PieceType) -> Unit,
+    onDismissPromotion: () -> Unit,
+    onUndo: () -> Unit,
+    onFlip: () -> Unit,
+    onToggleEval: () -> Unit,
+    onHint: () -> Unit,
+    onResign: () -> Unit,
+    onDrawOffer: () -> Unit,
+    onToggleSound: () -> Unit,
+    onRematch: () -> Unit,
+    onAnalyze: () -> Unit,
+    onBack: () -> Unit,
+    onNotify: (String) -> Unit
+) {
+    BackHandler { onBack() }
+
+    val context = LocalContext.current
+    val glass = LocalGlassTokens.current
+    var showResignDialog by remember { mutableStateOf(false) }
+
+    val topColor = if (game.flipped) PieceColor.WHITE else PieceColor.BLACK
+    val bottomColor = topColor.opposite()
+
+    val topIsMe = game.mode != ActiveGameMode.PASS_AND_PLAY && topColor == game.playerColor
+    val topName = if (topIsMe) playerName else if (game.mode == ActiveGameMode.PASS_AND_PLAY && topColor == PieceColor.WHITE) "Player 1" else game.opponentName
+    val bottomName = if (!topIsMe && game.mode != ActiveGameMode.PASS_AND_PLAY) playerName else if (game.mode == ActiveGameMode.PASS_AND_PLAY && bottomColor == PieceColor.WHITE) "Player 1" else game.opponentName
+    val topRating = if (topIsMe) playerRating.toInt() else game.opponentRating
+    val bottomRating = if (!topIsMe && game.mode != ActiveGameMode.PASS_AND_PLAY) playerRating.toInt() else game.opponentRating
+    val topClock = if (topColor == PieceColor.WHITE) game.whiteClockMs else game.blackClockMs
+    val bottomClock = if (bottomColor == PieceColor.WHITE) game.whiteClockMs else game.blackClockMs
+    val topActive = game.board.sideToMove == topColor && game.gameOverTitle == null
+    val bottomActive = game.board.sideToMove == bottomColor && game.gameOverTitle == null
+
+    val materialDiff = remember(game.board) { game.board.materialBalance() }
+
+    LiquidAuroraBackground {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Top Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("game_back_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Play Hub")
+                        }
+                        Column {
+                            Text(
+                                text = when (game.mode) {
+                                    ActiveGameMode.ONLINE -> "Room ${game.onlineRoomCode.orEmpty()}"
+                                    ActiveGameMode.PASS_AND_PLAY -> "Pass & Play"
+                                    ActiveGameMode.AI -> game.bot?.name ?: "${game.difficulty.title} AI"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = if (game.thinking) "Thinking…" else game.timeControl.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (game.thinking) MaterialTheme.colorScheme.primary else glass.subtleText
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onToggleSound, modifier = Modifier.testTag("game_sound_toggle")) {
+                            Icon(
+                                imageVector = if (soundEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                                contentDescription = if (soundEnabled) "Mute sound" else "Enable sound"
+                            )
+                        }
+                        IconButton(onClick = onFlip, modifier = Modifier.testTag("game_flip_button")) {
+                            Icon(Icons.Outlined.FlipCameraAndroid, contentDescription = "Flip board")
+                        }
+                    }
+                }
+
+                // Online Waiting Banner
+                if (game.mode == ActiveGameMode.ONLINE &&
+                    (game.onlineStatus == "WAITING" || game.onlineStatus == "PRIVATE_WAITING")
+                ) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Waiting for opponent…", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Share code ${game.onlineRoomCode} to play!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = glass.subtleText
+                                )
+                            }
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+
+                // Opponent Draw Offer Banner
+                if (game.mode == ActiveGameMode.ONLINE &&
+                    game.onlineDrawOfferedBy.isNotEmpty() &&
+                    game.gameOverTitle == null
+                ) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Draw offer active", style = MaterialTheme.typography.labelLarge)
+                            TextButton(onClick = onDrawOffer) {
+                                Text("Accept / Ping")
+                            }
+                        }
+                    }
+                }
+
+                // Top Player Bar + Optional Eval Bar
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlayerClockHeader(
+                        name = topName,
+                        rating = topRating,
+                        clockMs = topClock,
+                        active = topActive,
+                        thinking = game.thinking && !topIsMe,
+                        materialAdvantage = if (topColor == PieceColor.WHITE) materialDiff else -materialDiff,
+                        showClock = game.timeControl.initialMs < 86_000_000L
+                    )
+
+                    AnimatedVisibility(visible = game.showEvalBar) {
+                        HorizontalEvalBar(evaluation = game.liveEval)
+                    }
+                }
+
+                // Interactive Chessboard
+                ChessBoardView(
+                    board = game.board,
+                    theme = boardTheme,
+                    selectedSquare = game.selectedSquare,
+                    legalMoves = game.legalMoves,
+                    lastMove = game.lastMove,
+                    hintMoveArrow = game.hintMove,
+                    flipped = game.flipped,
+                    interactive = game.gameOverTitle == null && !game.thinking,
+                    onSquareTap = onSquareTap,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Bottom Player Bar
+                PlayerClockHeader(
+                    name = bottomName,
+                    rating = bottomRating,
+                    clockMs = bottomClock,
+                    active = bottomActive,
+                    thinking = false,
+                    materialAdvantage = if (bottomColor == PieceColor.WHITE) materialDiff else -materialDiff,
+                    showClock = game.timeControl.initialMs < 86_000_000L
+                )
+
+                // SAN Move Ticker Strip
+                if (game.history.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(game.history) { idx, rec ->
+                            val prefix = if (idx % 2 == 0) "${idx / 2 + 1}. " else ""
+                            Text(
+                                text = "$prefix${rec.san}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                color = if (idx == game.history.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                // Bottom Glass Action Toolbar
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = 6.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (game.mode != ActiveGameMode.ONLINE) {
+                            ToolbarAction(Icons.AutoMirrored.Outlined.Undo, "Undo", onUndo, "game_undo_button")
+                            ToolbarAction(Icons.Outlined.Lightbulb, "Hint", onHint, "game_hint_button")
+                            ToolbarAction(Icons.Outlined.Analytics, "Eval", onToggleEval, "game_eval_button")
+                        } else {
+                            ToolbarAction(Icons.Outlined.Handshake, "Draw", onDrawOffer, "game_draw_button")
+                            ToolbarAction(Icons.Outlined.ContentCopy, "Copy", {
+                                val pgn = game.buildPgn(playerName)
+                                PgnExporter.copyToClipboard(context, "Monarch PGN", pgn)
+                                onNotify("PGN copied to clipboard.")
+                            }, "game_copy_pgn_button")
+                        }
+                        ToolbarAction(Icons.Outlined.Share, "PGN", {
+                            val pgn = game.buildPgn(playerName)
+                            PgnExporter.sharePgn(context, "Monarch Chess PGN", pgn)
+                        }, "game_share_pgn_button")
+                        ToolbarAction(Icons.Outlined.Flag, "Resign", { showResignDialog = true }, "game_resign_button", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+
+    // Promotion Picker Dialog
+    if (game.pendingPromotion != null) {
+        AlertDialog(
+            onDismissRequest = onDismissPromotion,
+            title = { Text("Promote Pawn") },
+            text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    listOf(
+                        PieceType.QUEEN to "Q",
+                        PieceType.ROOK to "R",
+                        PieceType.BISHOP to "B",
+                        PieceType.KNIGHT to "N"
+                    ).forEach { (type, label) ->
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .clickable { onSelectPromotion(type) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissPromotion) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Resign confirmation
+    if (showResignDialog) {
+        AlertDialog(
+            onDismissRequest = { showResignDialog = false },
+            title = { Text("Resign Match?") },
+            text = { Text("Are you sure you want to resign this game?") },
+            confirmButton = {
+                Button(onClick = {
+                    showResignDialog = false
+                    onResign()
+                }) { Text("Resign") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResignDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Game Over Result Dialog
+    if (game.gameOverTitle != null) {
+        AlertDialog(
+            onDismissRequest = onBack,
+            title = {
+                Column {
+                    Text(game.gameOverTitle, style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        text = game.gameOverReason ?: "Completed",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (game.mode != ActiveGameMode.PASS_AND_PLAY) {
+                        val deltaStr = if (game.lastRatingDelta >= 0) "+${game.lastRatingDelta}" else "${game.lastRatingDelta}"
+                        GlassBadge(
+                            text = "RATING $deltaStr",
+                            color = if (game.lastRatingDelta >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val pgn = game.buildPgn(playerName)
+                                PgnExporter.copyToClipboard(context, "Monarch PGN", pgn)
+                                onNotify("PGN copied to clipboard.")
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Copy PGN")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val pgn = game.buildPgn(playerName)
+                                PgnExporter.sharePgn(context, "Monarch Game PGN", pgn)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Export")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = onAnalyze) {
+                    Text("Analyze Game")
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (game.mode != ActiveGameMode.ONLINE) {
+                        TextButton(onClick = onRematch) { Text("Rematch") }
+                    }
+                    TextButton(onClick = onBack) { Text("Done") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PlayerClockHeader(
+    name: String,
+    rating: Int,
+    clockMs: Long,
+    active: Boolean,
+    thinking: Boolean,
+    materialAdvantage: Int,
+    showClock: Boolean
+) {
+    val glass = LocalGlassTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else glass.panelBottom)
+            .border(
+                width = 1.dp,
+                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else glass.borderBottom,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = name.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    if (materialAdvantage > 0) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "+$materialAdvantage",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Text(
+                    text = if (thinking) "Calculating move…" else "$rating Elo",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = if (thinking) MaterialTheme.colorScheme.primary else glass.subtleText
+                )
+            }
+        }
+
+        if (showClock) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = formatClock(clockMs),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tag: String,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = tint)
+    }
+}
+
+private fun formatClock(ms: Long): String {
+    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+    val mins = totalSeconds / 60L
+    val secs = totalSeconds % 60L
+    return String.format(Locale.US, "%d:%02d", mins, secs)
+}

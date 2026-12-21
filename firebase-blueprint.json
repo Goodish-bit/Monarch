@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user chess profile, ratings, stats, and cloud-synced preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "title": { "type": "string", "description": "Earned Monarch tier title." },
+        "rating": { "type": "integer", "description": "Overall Elo rating." },
+        "puzzleRating": { "type": "integer", "description": "Tactical puzzle Elo rating." },
+        "wins": { "type": "integer", "description": "Total wins." },
+        "losses": { "type": "integer", "description": "Total losses." },
+        "draws": { "type": "integer", "description": "Total draws." },
+        "streak": { "type": "integer", "description": "Current daily puzzle streak." },
+        "bestStreak": { "type": "integer", "description": "Highest daily puzzle streak." },
+        "puzzlesSolved": { "type": "integer", "description": "Total puzzles solved." },
+        "lastDailyDate": { "type": "string", "description": "ISO date of last solved daily challenge." },
+        "darkMode": { "type": "boolean", "description": "Dark obsidian glass theme toggle." },
+        "boardTheme": { "type": "string", "description": "Selected board theme enum name." },
+        "soundEnabled": { "type": "boolean", "description": "Sound effects toggle." },
+        "hapticsEnabled": { "type": "boolean", "description": "Haptic feedback toggle." },
+        "notificationsEnabled": { "type": "boolean", "description": "Move alert notifications toggle." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "title",
+        "rating",
+        "puzzleRating",
+        "wins",
+        "losses",
+        "draws",
+        "streak",
+        "bestStreak",
+        "puzzlesSolved",
+        "darkMode",
+        "boardTheme",
+        "soundEnabled",
+        "hapticsEnabled",
+        "notificationsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII rating leaderboard entry visible to signed-in players.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "title": { "type": "string", "description": "Monarch tier badge." },
+        "rating": { "type": "integer", "description": "Current Elo rating." },
+        "puzzleRating": { "type": "integer", "description": "Puzzle rating." },
+        "wins": { "type": "integer", "description": "Total wins." },
+        "losses": { "type": "integer", "description": "Total losses." },
+        "draws": { "type": "integer", "description": "Total draws." },
+        "streak": { "type": "integer", "description": "Daily streak." },
+        "publicProfile": { "type": "boolean", "description": "Opt-in flag for public leaderboard listing." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "title",
+        "rating",
+        "puzzleRating",
+        "wins",
+        "losses",
+        "draws",
+        "streak",
+        "publicProfile",
+        "updatedAt"
+      ]
+    },
+    "SavedGame": {
+      "title": "SavedGame",
+      "description": "Cloud-synced finished game record with PGN and analysis summary.",
+      "type": "object",
+      "properties": {
+        "opponentName": { "type": "string", "description": "Opponent name or bot name." },
+        "opponentRating": { "type": "integer", "description": "Opponent Elo rating." },
+        "playerColor": { "type": "string", "enum": ["WHITE", "BLACK"] },
+        "mode": { "type": "string", "enum": ["AI", "ONLINE", "PASS_AND_PLAY"] },
+        "result": { "type": "string", "enum": ["WIN", "LOSS", "DRAW"] },
+        "resultReason": { "type": "string", "description": "Checkmate, resignation, timeout, stalemate, etc." },
+        "timeControl": { "type": "string", "description": "e.g., 5+0 Blitz." },
+        "pgn": { "type": "string", "description": "Full Portable Game Notation text." },
+        "fen": { "type": "string", "description": "Final FEN string." },
+        "moveCount": { "type": "integer", "description": "Total half-moves (plies)." },
+        "accuracy": { "type": "integer", "description": "Estimated accuracy percentage 0..100." },
+        "ratingDelta": { "type": "integer", "description": "Rating change from this match." },
+        "aiAnalysis": { "type": "string", "description": "Optional AI coach review text." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "opponentName",
+        "opponentRating",
+        "playerColor",
+        "mode",
+        "result",
+        "resultReason",
+        "timeControl",
+        "pgn",
+        "fen",
+        "moveCount",
+        "accuracy",
+        "ratingDelta",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyProgress": {
+      "title": "DailyProgress",
+      "description": "Cloud-synced daily challenge completion log.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD calendar date key." },
+        "puzzleId": { "type": "string", "description": "Identifier of the daily puzzle." },
+        "solved": { "type": "boolean", "description": "Whether the puzzle was solved." },
+        "attempts": { "type": "integer", "description": "Number of attempts taken." },
+        "elapsedSeconds": { "type": "integer", "description": "Seconds taken to solve." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["dateKey", "puzzleId", "solved", "attempts", "elapsedSeconds", "updatedAt"]
+    },
+    "OnlineMatch": {
+      "title": "OnlineMatch",
+      "description": "Real-time multiplayer chess room synchronized across two players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character uppercase match room code." },
+        "whiteUserId": { "type": "string", "description": "Creator/White player UID." },
+        "whiteName": { "type": "string", "description": "White player display name." },
+        "whiteRating": { "type": "integer", "description": "White player Elo." },
+        "blackUserId": { "type": "string", "description": "Joined/Black player UID or empty while waiting." },
+        "blackName": { "type": "string", "description": "Black player display name." },
+        "blackRating": { "type": "integer", "description": "Black player Elo." },
+        "status": { "type": "string", "enum": ["WAITING", "PRIVATE_WAITING", "ACTIVE", "FINISHED"] },
+        "turn": { "type": "string", "enum": ["WHITE", "BLACK"] },
+        "fen": { "type": "string", "description": "Current board FEN." },
+        "pgn": { "type": "string", "description": "Current game PGN moves." },
+        "lastMoveUci": { "type": "string", "description": "Last move in UCI format." },
+        "moveCount": { "type": "integer", "description": "Half-move ply count." },
+        "timeControl": { "type": "string", "description": "Time control label." },
+        "whiteClockMs": { "type": "integer", "description": "White remaining clock ms." },
+        "blackClockMs": { "type": "integer", "description": "Black remaining clock ms." },
+        "winner": { "type": "string", "enum": ["NONE", "WHITE", "BLACK", "DRAW"] },
+        "resultReason": { "type": "string", "description": "Reason game ended." },
+        "drawOfferedBy": { "type": "string", "description": "UID of player offering a draw or empty." },
+        "participantIds": { "type": "string", "description": "Array of participant UIDs (size 1 or 2)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "roomCode",
+        "whiteUserId",
+        "whiteName",
+        "whiteRating",
+        "blackUserId",
+        "blackName",
+        "blackRating",
+        "status",
+        "turn",
+        "fen",
+        "pgn",
+        "lastMoveUci",
+        "moveCount",
+        "timeControl",
+        "whiteClockMs",
+        "blackClockMs",
+        "winner",
+        "resultReason",
+        "drawOfferedBy",
+        "participantIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user chess profile and synced settings."
+    },
+    "/users/{userId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/SavedGame" },
+      "description": "User's saved games and PGN history."
+    },
+    "/users/{userId}/daily_progress/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyProgress" },
+      "description": "Daily puzzle completion progress per date key."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII rating leaderboard entries."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/OnlineMatch" },
+      "description": "Online multiplayer rooms keyed by uppercase room code."
+    }
+  }
+}

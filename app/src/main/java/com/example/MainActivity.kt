@@ -1,0 +1,476 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.chess.BoardTheme
+import com.example.chess.PuzzleCategory
+import com.example.chess.PuzzleLibrary
+import com.example.data.AiCoachRepository
+import com.example.data.MonarchRepository
+import com.example.data.PreferencesManager
+import com.example.data.UiState
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.signOutUser
+import com.example.ui.components.LiquidAuroraBackground
+import com.example.ui.screens.AnalysisScreen
+import com.example.ui.screens.CompeteScreen
+import com.example.ui.screens.GameScreen
+import com.example.ui.screens.PlayHubScreen
+import com.example.ui.screens.PuzzlesScreen
+import com.example.ui.theme.LocalGlassTokens
+import com.example.ui.theme.MonarchTheme
+import com.example.util.MoveNotificationManager
+import com.example.util.configureAppCheck
+import com.example.viewmodel.MonarchViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+
+private enum class MonarchTab(
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val tag: String
+) {
+    PLAY("Play", Icons.Filled.SportsEsports, Icons.Outlined.SportsEsports, "nav_play"),
+    PUZZLES("Puzzles", Icons.Filled.Extension, Icons.Outlined.Extension, "nav_puzzles"),
+    ANALYZE("Analyze", Icons.Filled.Analytics, Icons.Outlined.Analytics, "nav_analyze"),
+    COMPETE("Compete", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents, "nav_compete")
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Mandatory Step 1: Configure Firebase App Check with launch intent before any UI or ViewModels
+        configureAppCheck(this, intent)
+        MoveNotificationManager.ensureChannel(this)
+
+        enableEdgeToEdge()
+        setContent {
+            MonarchAppRoot()
+        }
+    }
+}
+
+@Composable
+private fun MonarchAppRoot() {
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        MonarchTheme(darkTheme = true) {
+            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        }
+    } else {
+        key(user.uid) {
+            AuthenticatedMonarchApp(
+                currentUserId = user.uid,
+                displayName = user.displayName ?: "Player",
+                photoUrl = user.photoUrl?.toString(),
+                onSignedOut = { currentUser = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedMonarchApp(
+    currentUserId: String,
+    displayName: String,
+    photoUrl: String?,
+    onSignedOut: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val viewModel: MonarchViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing" }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                MonarchViewModel(
+                    repository = MonarchRepository(db),
+                    aiCoachRepository = AiCoachRepository(),
+                    preferencesManager = PreferencesManager(app.applicationContext),
+                    appContext = app.applicationContext,
+                    currentUserId = currentUserId,
+                    initialDisplayName = displayName,
+                    initialPhotoUrl = photoUrl
+                )
+            }
+        }
+    )
+
+    val localPrefs by viewModel.localPrefs.collectAsStateWithLifecycle()
+    val profileState by viewModel.profileState.collectAsStateWithLifecycle()
+    val leaderboardState by viewModel.leaderboardState.collectAsStateWithLifecycle()
+    val gamesState by viewModel.gamesHistoryState.collectAsStateWithLifecycle()
+    val myMatchesState by viewModel.myMatchesState.collectAsStateWithLifecycle()
+    val openLobbyState by viewModel.openLobbyState.collectAsStateWithLifecycle()
+    val activeGame by viewModel.activeGame.collectAsStateWithLifecycle()
+    val puzzleState by viewModel.puzzleState.collectAsStateWithLifecycle()
+    val analysisState by viewModel.analysisState.collectAsStateWithLifecycle()
+    val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
+    val puzzleCoachState by viewModel.puzzleCoachState.collectAsStateWithLifecycle()
+    val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
+
+    val profile = (profileState as? UiState.Success)?.data
+    val darkMode = profile?.darkMode ?: localPrefs.darkMode
+    val boardTheme = profile?.boardTheme?.let { BoardTheme.fromNameSafe(it) } ?: localPrefs.boardTheme
+    val soundEnabled = profile?.soundEnabled ?: localPrefs.soundEnabled
+    val hapticsEnabled = profile?.hapticsEnabled ?: localPrefs.hapticsEnabled
+    val notificationsEnabled = profile?.notificationsEnabled ?: localPrefs.notificationsEnabled
+
+    var currentTab by remember { mutableStateOf(MonarchTab.PLAY) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(toastMessage) {
+        val msg = toastMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearToast()
+        }
+    }
+
+    MonarchTheme(darkTheme = darkMode) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = activeGame != null,
+                transitionSpec = {
+                    if (targetState) {
+                        (slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 4 } + fadeIn(tween(220))) togetherWith
+                            fadeOut(tween(180))
+                    } else {
+                        fadeIn(tween(180)) togetherWith
+                            (slideOutVertically(tween(200)) { it / 4 } + fadeOut(tween(180)))
+                    }
+                },
+                label = "gameOverlay"
+            ) { inGame ->
+                val game = activeGame
+                if (inGame && game != null) {
+                    GameScreen(
+                        game = game,
+                        playerName = profile?.displayName ?: displayName,
+                        playerRating = profile?.rating ?: 1200L,
+                        boardTheme = boardTheme,
+                        soundEnabled = soundEnabled,
+                        onSquareTap = viewModel::onActiveSquareTap,
+                        onSelectPromotion = viewModel::selectPromotion,
+                        onDismissPromotion = viewModel::dismissPromotion,
+                        onUndo = viewModel::undoMove,
+                        onFlip = viewModel::flipActiveBoard,
+                        onToggleEval = viewModel::toggleEvalBar,
+                        onHint = viewModel::requestActiveHint,
+                        onResign = viewModel::resignActiveGame,
+                        onDrawOffer = viewModel::offerOrAcceptOnlineDraw,
+                        onToggleSound = { viewModel.setSoundEnabled(!soundEnabled) },
+                        onRematch = viewModel::rematchActiveGame,
+                        onAnalyze = {
+                            viewModel.openActiveGameInAnalysis()
+                            viewModel.closeActiveGame()
+                            currentTab = MonarchTab.ANALYZE
+                        },
+                        onBack = viewModel::closeActiveGame,
+                        onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                } else {
+                    LiquidAuroraBackground {
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                        ) {
+                            val isWide = maxWidth >= 700.dp
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                if (isWide) {
+                                    NavigationRail(
+                                        containerColor = Color.Transparent,
+                                        modifier = Modifier.fillMaxHeight()
+                                    ) {
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        MonarchTab.entries.forEach { tab ->
+                                            NavigationRailItem(
+                                                selected = currentTab == tab,
+                                                onClick = { currentTab = tab },
+                                                icon = {
+                                                    Icon(
+                                                        imageVector = if (currentTab == tab) tab.selectedIcon else tab.unselectedIcon,
+                                                        contentDescription = tab.label
+                                                    )
+                                                },
+                                                label = { Text(tab.label) },
+                                                modifier = Modifier.testTag(tab.tag)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    AnimatedContent(
+                                        targetState = currentTab,
+                                        transitionSpec = {
+                                            fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                                        },
+                                        modifier = Modifier
+                                            .widthIn(max = 640.dp)
+                                            .fillMaxSize(),
+                                        label = "tabTransition"
+                                    ) { tab ->
+                                        when (tab) {
+                                            MonarchTab.PLAY -> PlayHubScreen(
+                                                profile = profile,
+                                                currentUserId = currentUserId,
+                                                myMatchesState = myMatchesState,
+                                                openLobbyState = openLobbyState,
+                                                onPlayAi = viewModel::startAiGame,
+                                                onPlayPassAndPlay = viewModel::startPassAndPlay,
+                                                onCreateOnline = viewModel::createOnlineGame,
+                                                onJoinOnline = viewModel::joinOnlineGame,
+                                                onOpenOnlineMatch = viewModel::openOnlineMatch,
+                                                onOpenDailyPuzzle = {
+                                                    viewModel.selectPuzzle(PuzzleLibrary.dailyPuzzle(), PuzzleCategory.DAILY)
+                                                    currentTab = MonarchTab.PUZZLES
+                                                }
+                                            )
+
+                                            MonarchTab.PUZZLES -> PuzzlesScreen(
+                                                puzzleState = puzzleState,
+                                                coachState = puzzleCoachState,
+                                                profile = profile,
+                                                boardTheme = boardTheme,
+                                                onSelectPuzzle = viewModel::selectPuzzle,
+                                                onStartRush = viewModel::startTacticalRush,
+                                                onSquareTap = viewModel::onPuzzleSquareTap,
+                                                onHint = viewModel::showPuzzleHint,
+                                                onNext = viewModel::nextPuzzle,
+                                                onAskCoach = viewModel::askAiPuzzleExplanation
+                                            )
+
+                                            MonarchTab.ANALYZE -> AnalysisScreen(
+                                                state = analysisState,
+                                                coachState = aiCoachState,
+                                                boardTheme = boardTheme,
+                                                onSquareTap = viewModel::onAnalysisSquareTap,
+                                                onStepTo = viewModel::analysisStepTo,
+                                                onToggleArrow = viewModel::toggleAnalysisArrow,
+                                                onFlip = viewModel::flipAnalysisBoard,
+                                                onReset = viewModel::resetAnalysisBoard,
+                                                onImportFen = viewModel::importFenToAnalysis,
+                                                onAskAiCoach = viewModel::askAiCoachForAnalysis,
+                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                                            )
+
+                                            MonarchTab.COMPETE -> CompeteScreen(
+                                                profile = profile,
+                                                leaderboardState = leaderboardState,
+                                                gamesState = gamesState,
+                                                darkMode = darkMode,
+                                                boardTheme = boardTheme,
+                                                soundEnabled = soundEnabled,
+                                                hapticsEnabled = hapticsEnabled,
+                                                notificationsEnabled = notificationsEnabled,
+                                                onSetDarkMode = viewModel::setDarkMode,
+                                                onSetBoardTheme = viewModel::setBoardTheme,
+                                                onSetSound = viewModel::setSoundEnabled,
+                                                onSetHaptics = viewModel::setHapticsEnabled,
+                                                onSetNotifications = viewModel::setNotificationsEnabled,
+                                                onUpdateDisplayName = viewModel::updateDisplayName,
+                                                onAnalyzeSavedGame = { saved ->
+                                                    viewModel.openSavedGameInAnalysis(saved)
+                                                    currentTab = MonarchTab.ANALYZE
+                                                },
+                                                onSignOut = {
+                                                    signOutUser(credentialManager, scope, onSignedOut)
+                                                },
+                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                                            )
+                                        }
+                                    }
+
+                                    // Floating Liquid Glass Bottom Navigation Bar on phones
+                                    if (!isWide) {
+                                        GlassBottomNav(
+                                            currentTab = currentTab,
+                                            onSelectTab = { currentTab = it },
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .navigationBarsPadding()
+                                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = if (activeGame == null) 88.dp else 16.dp, start = 16.dp, end = 16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassBottomNav(
+    currentTab: MonarchTab,
+    onSelectTab: (MonarchTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassTokens.current
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 460.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        glass.canvasBase.copy(alpha = if (glass.isDark) 0.78f else 0.90f),
+                        glass.panelTop.copy(alpha = if (glass.isDark) 0.88f else 0.92f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom)),
+                shape = shape
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MonarchTab.entries.forEach { tab ->
+            val selected = tab == currentTab
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        else Color.Transparent
+                    )
+                    .clickable { onSelectTab(tab) }
+                    .padding(vertical = 8.dp)
+                    .testTag(tab.tag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                    contentDescription = tab.label,
+                    tint = if (selected) MaterialTheme.colorScheme.primary else glass.subtleText,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (selected) MaterialTheme.colorScheme.primary else glass.subtleText,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,574 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.chess.AiDifficulty
+import com.example.chess.ChessBot
+import com.example.chess.FamousBots
+import com.example.chess.PieceColor
+import com.example.chess.TimeControl
+import com.example.data.OnlineMatch
+import com.example.data.UiState
+import com.example.data.UserProfile
+import com.example.ui.components.GlassBadge
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassPillButton
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalGlassTokens
+
+@Composable
+fun PlayHubScreen(
+    profile: UserProfile?,
+    currentUserId: String,
+    myMatchesState: UiState<List<OnlineMatch>>,
+    openLobbyState: UiState<List<OnlineMatch>>,
+    onPlayAi: (AiDifficulty, ChessBot?, PieceColor, TimeControl) -> Unit,
+    onPlayPassAndPlay: (TimeControl) -> Unit,
+    onCreateOnline: (TimeControl, Boolean) -> Unit,
+    onJoinOnline: (String) -> Unit,
+    onOpenOnlineMatch: (String) -> Unit,
+    onOpenDailyPuzzle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassTokens.current
+    var selectedDifficulty by remember { mutableStateOf(AiDifficulty.INTERMEDIATE) }
+    var selectedColor by remember { mutableStateOf(PieceColor.WHITE) }
+    var selectedTime by remember { mutableStateOf(TimeControl.BLITZ_5_0) }
+    var roomCodeInput by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // Header brand bar + Rating pill
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "MONARCH",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Welcome back, ${profile?.displayName ?: "Player"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText
+                    )
+                }
+                GlassCard(
+                    shape = CircleShape,
+                    contentPadding = 0.dp,
+                    modifier = Modifier
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Bolt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${profile?.rating ?: 1200}",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        // Hero Banner
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(196.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(28.dp))
+                    .clickable {
+                        onPlayAi(selectedDifficulty, null, selectedColor, selectedTime)
+                    }
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_hero_chess_1797831827497),
+                    contentDescription = "Quick match hero chessboard",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xE0070B14), Color(0x55070B14), Color.Transparent)
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(20.dp)
+                        .fillMaxWidth(0.72f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GlassBadge(text = "QUICK MATCH", color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = "Challenge the Board",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${selectedDifficulty.title} (${selectedDifficulty.rating}) · ${selectedTime.label}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.82f)
+                    )
+                    Button(
+                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("quick_play_ai_button")
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Play Now", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        // Daily Challenge & Pass-and-Play shortcuts
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                GlassCard(
+                    onClick = onOpenDailyPuzzle,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("daily_puzzle_shortcut")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassBadge(text = "STREAK ${profile?.streak ?: 0}", color = MaterialTheme.colorScheme.secondary)
+                        Text("Daily Challenge", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Solve today's tactic", style = MaterialTheme.typography.bodyMedium, color = glass.subtleText)
+                    }
+                }
+                GlassCard(
+                    onClick = { onPlayPassAndPlay(selectedTime) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pass_and_play_button")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(22.dp))
+                        Text("Pass & Play", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Two players, 1 device", style = MaterialTheme.typography.bodyMedium, color = glass.subtleText)
+                    }
+                }
+            }
+        }
+
+        // Famous Chess Bots Carousel
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Famous Chess Bots",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    GlassBadge(text = "${FamousBots.ALL.size} BOTS", color = MaterialTheme.colorScheme.tertiary)
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(end = 8.dp)
+                ) {
+                    items(FamousBots.ALL, key = { it.id }) { bot ->
+                        BotCard(
+                            bot = bot,
+                            onClick = { onPlayAi(bot.difficulty, bot, selectedColor, selectedTime) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Custom Offline AI Setup Card
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.SmartToy, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Offline AI Studio", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+
+                    Text("Difficulty (Beginner → Grandmaster)", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(AiDifficulty.entries) { diff ->
+                            GlassPillButton(
+                                text = "${diff.title} · ${diff.rating}",
+                                selected = selectedDifficulty == diff,
+                                onClick = { selectedDifficulty = diff }
+                            )
+                        }
+                    }
+
+                    Text("Time Control", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(TimeControl.entries) { tc ->
+                            GlassPillButton(
+                                text = tc.label,
+                                selected = selectedTime == tc,
+                                accentColor = MaterialTheme.colorScheme.secondary,
+                                onClick = { selectedTime = tc }
+                            )
+                        }
+                    }
+
+                    Text("Play As", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassPillButton(
+                            text = "White",
+                            selected = selectedColor == PieceColor.WHITE,
+                            onClick = { selectedColor = PieceColor.WHITE },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GlassPillButton(
+                            text = "Black",
+                            selected = selectedColor == PieceColor.BLACK,
+                            onClick = { selectedColor = PieceColor.BLACK },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Button(
+                        onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("start_custom_ai_button")
+                    ) {
+                        Text("Start Match vs ${selectedDifficulty.title}")
+                    }
+                }
+            }
+        }
+
+        // Online Multiplayer Lobby Card
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Online Multiplayer", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        GlassBadge(text = "LIVE SYNC", color = MaterialTheme.colorScheme.primary)
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { onCreateOnline(selectedTime, true) },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("create_public_match_button")
+                        ) {
+                            Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Public", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onCreateOnline(selectedTime, false) },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("create_private_match_button")
+                        ) {
+                            Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Private", maxLines = 1)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = roomCodeInput,
+                            onValueChange = { roomCodeInput = it.uppercase().take(8) },
+                            placeholder = { Text("Room code (e.g. K7M9P2)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = glass.borderTop
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("room_code_input")
+                        )
+                        Button(
+                            onClick = {
+                                if (roomCodeInput.isNotBlank()) {
+                                    onJoinOnline(roomCodeInput)
+                                    roomCodeInput = ""
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .height(54.dp)
+                                .testTag("join_room_button")
+                        ) {
+                            Icon(Icons.Outlined.GroupAdd, contentDescription = "Join room", modifier = Modifier.size(20.dp))
+                        }
+                    }
+
+                    // Active / Recent Online Matches
+                    val myMatches = (myMatchesState as? UiState.Success)?.data.orEmpty()
+                        .filter { it.status != "FINISHED" }
+                    if (myMatches.isNotEmpty()) {
+                        Text("Your Active Matches", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                        myMatches.take(5).forEach { match ->
+                            MatchLobbyRow(
+                                match = match,
+                                isMine = true,
+                                currentUserId = currentUserId,
+                                onClick = { onOpenOnlineMatch(match.roomCode) }
+                            )
+                        }
+                    }
+
+                    // Open Public Lobby Rooms
+                    val openRooms = (openLobbyState as? UiState.Success)?.data.orEmpty()
+                    Text("Open Lobby Challenges", style = MaterialTheme.typography.labelMedium, color = glass.subtleText)
+                    if (openRooms.isEmpty()) {
+                        Text(
+                            text = "No open rooms right now. Create a Public room or share a Private code with a friend!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.subtleText
+                        )
+                    } else {
+                        openRooms.take(6).forEach { room ->
+                            MatchLobbyRow(
+                                match = room,
+                                isMine = false,
+                                currentUserId = currentUserId,
+                                onClick = { onJoinOnline(room.roomCode) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotCard(bot: ChessBot, onClick: () -> Unit) {
+    val glass = LocalGlassTokens.current
+    GlassCard(
+        onClick = onClick,
+        modifier = Modifier
+            .width(158.dp)
+            .testTag("bot_card_${bot.id}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(bot.accentColor.copy(alpha = 0.22f))
+                        .border(1.5.dp, bot.accentColor.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        bot.usesGrandmasterPortrait -> Image(
+                            painter = painterResource(id = R.drawable.img_bot_grandmaster_1797831827775),
+                            contentDescription = "${bot.name} portrait",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        bot.usesTacticianPortrait -> Image(
+                            painter = painterResource(id = R.drawable.img_bot_tactician_1797831828007),
+                            contentDescription = "${bot.name} portrait",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        else -> Text(
+                            text = bot.initials,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = bot.accentColor
+                        )
+                    }
+                }
+                GlassBadge(text = bot.title, color = bot.accentColor)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = bot.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${bot.rating} Elo · ${bot.style.label}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = bot.accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = bot.tagline,
+                style = MaterialTheme.typography.bodyMedium,
+                color = glass.subtleText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun MatchLobbyRow(
+    match: OnlineMatch,
+    isMine: Boolean,
+    currentUserId: String,
+    onClick: () -> Unit
+) {
+    val glass = LocalGlassTokens.current
+    val opponent = if (isMine) {
+        if (match.whiteUserId == currentUserId) match.blackName else match.whiteName
+    } else match.whiteName
+    val badgeText = when {
+        match.status == "WAITING" || match.status == "PRIVATE_WAITING" -> if (isMine) "WAIT · ${match.roomCode}" else "JOIN"
+        else -> {
+            val myColor = if (match.whiteUserId == currentUserId) "WHITE" else "BLACK"
+            if (match.turn == myColor) "YOUR TURN" else "OPPONENT"
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(1.dp, glass.borderBottom, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "vs $opponent",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${match.timeControl} · Code ${match.roomCode}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                color = glass.subtleText
+            )
+        }
+        GlassBadge(
+            text = badgeText,
+            color = if (badgeText == "YOUR TURN" || badgeText == "JOIN") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+        )
+    }
+}

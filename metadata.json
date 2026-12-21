@@ -1,0 +1,6 @@
+{
+  "name": "Monarch",
+  "description": "Chess app with offline AI, famous bots, online multiplayer, daily puzzles, leaderboard, PGN export, and AI analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
