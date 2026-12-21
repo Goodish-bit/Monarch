@@ -78,6 +78,7 @@ import com.example.chess.BoardTheme
 import com.example.chess.PuzzleCategory
 import com.example.chess.PuzzleLibrary
 import com.example.data.AiCoachRepository
+import com.example.data.BoardScannerRepository
 import com.example.data.MonarchRepository
 import com.example.data.PreferencesManager
 import com.example.data.UiState
@@ -85,6 +86,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.LiquidAuroraBackground
 import com.example.ui.screens.AnalysisScreen
+import com.example.ui.screens.CameraScannerScreen
 import com.example.ui.screens.CompeteScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.PlayHubScreen
@@ -196,6 +198,7 @@ private fun AuthenticatedMonarchApp(
                     MonarchRepository(FirebaseFirestore.getInstance(databaseId))
                 }
                 val coachRepo = if (offlineMode) null else AiCoachRepository()
+                val scannerRepo = if (offlineMode) null else BoardScannerRepository()
                 MonarchViewModel(
                     repository = repo,
                     aiCoachRepository = coachRepo,
@@ -203,7 +206,8 @@ private fun AuthenticatedMonarchApp(
                     appContext = app.applicationContext,
                     currentUserId = currentUserId,
                     initialDisplayName = displayName,
-                    initialPhotoUrl = photoUrl
+                    initialPhotoUrl = photoUrl,
+                    boardScannerRepository = scannerRepo
                 )
             }
         }
@@ -220,6 +224,7 @@ private fun AuthenticatedMonarchApp(
     val analysisState by viewModel.analysisState.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val puzzleCoachState by viewModel.puzzleCoachState.collectAsStateWithLifecycle()
+    val boardScanState by viewModel.boardScanState.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
@@ -231,6 +236,7 @@ private fun AuthenticatedMonarchApp(
     val notificationsEnabled = profile?.notificationsEnabled ?: localPrefs.notificationsEnabled
 
     var currentTab by remember { mutableStateOf(MonarchTab.PLAY) }
+    var showCameraScanner by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(toastMessage) {
@@ -243,10 +249,15 @@ private fun AuthenticatedMonarchApp(
 
     MonarchTheme(darkTheme = darkMode) {
         Box(modifier = Modifier.fillMaxSize()) {
+            val overlayMode = when {
+                showCameraScanner -> "camera"
+                activeGame != null -> "game"
+                else -> "hub"
+            }
             AnimatedContent(
-                targetState = activeGame != null,
+                targetState = overlayMode,
                 transitionSpec = {
-                    if (targetState) {
+                    if (targetState != "hub") {
                         (slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 4 } + fadeIn(tween(220))) togetherWith
                             fadeOut(tween(180))
                     } else {
@@ -254,10 +265,29 @@ private fun AuthenticatedMonarchApp(
                             (slideOutVertically(tween(200)) { it / 4 } + fadeOut(tween(180)))
                     }
                 },
-                label = "gameOverlay"
-            ) { inGame ->
+                label = "overlayTransition"
+            ) { mode ->
                 val game = activeGame
-                if (inGame && game != null) {
+                if (mode == "camera") {
+                    CameraScannerScreen(
+                        scanState = boardScanState,
+                        boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
+                        offlineMode = offlineMode,
+                        onAnalyzePhoto = viewModel::analyzeBoardPhoto,
+                        onResetScan = viewModel::resetBoardScan,
+                        onOpenInAnalysis = { fen ->
+                            viewModel.importFenToAnalysis(fen)
+                            showCameraScanner = false
+                            currentTab = MonarchTab.ANALYZE
+                        },
+                        onBack = {
+                            viewModel.resetBoardScan()
+                            showCameraScanner = false
+                        },
+                        onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                } else if (mode == "game" && game != null) {
                     GameScreen(
                         game = game,
                         playerName = profile?.displayName ?: displayName,
@@ -352,6 +382,10 @@ private fun AuthenticatedMonarchApp(
                                                 onOpenDailyPuzzle = {
                                                     viewModel.selectPuzzle(PuzzleLibrary.dailyPuzzle(), PuzzleCategory.DAILY)
                                                     currentTab = MonarchTab.PUZZLES
+                                                },
+                                                onOpenCameraScanner = {
+                                                    viewModel.resetBoardScan()
+                                                    showCameraScanner = true
                                                 }
                                             )
 
@@ -381,7 +415,11 @@ private fun AuthenticatedMonarchApp(
                                                 onReset = viewModel::resetAnalysisBoard,
                                                 onImportFen = viewModel::importFenToAnalysis,
                                                 onAskAiCoach = viewModel::askAiCoachForAnalysis,
-                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                                                onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                                onOpenCameraScanner = {
+                                                    viewModel.resetBoardScan()
+                                                    showCameraScanner = true
+                                                }
                                             )
 
                                             MonarchTab.COMPETE -> CompeteScreen(

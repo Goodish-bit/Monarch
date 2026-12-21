@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -79,6 +80,7 @@ fun AnalysisScreen(
     onImportFen: (String) -> Unit,
     onAskAiCoach: () -> Unit,
     onNotify: (String) -> Unit,
+    onOpenCameraScanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -113,6 +115,13 @@ fun AnalysisScreen(
                     Text(state.gameLabel, style = MaterialTheme.typography.bodyMedium, color = glass.subtleText)
                 }
                 Row {
+                    IconButton(onClick = onOpenCameraScanner, modifier = Modifier.testTag("analysis_camera_button")) {
+                        Icon(
+                            Icons.Outlined.CameraAlt,
+                            contentDescription = "Scan real-life chessboard",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     IconButton(onClick = onToggleArrow, modifier = Modifier.testTag("analysis_arrow_toggle")) {
                         Icon(
                             Icons.Outlined.Navigation,

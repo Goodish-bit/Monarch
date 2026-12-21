@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
@@ -89,6 +90,7 @@ fun PlayHubScreen(
     onJoinOnline: (String) -> Unit,
     onOpenOnlineMatch: (String) -> Unit,
     onOpenDailyPuzzle: () -> Unit,
+    onOpenCameraScanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassTokens.current
@@ -249,6 +251,57 @@ fun PlayHubScreen(
                         Text("Pass & Play", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text("Two players, 1 device", style = MaterialTheme.typography.bodyMedium, color = glass.subtleText)
                     }
+                }
+            }
+        }
+
+        // Real-Life Chessboard Camera Scanner shortcut
+        item {
+            GlassCard(
+                onClick = onOpenCameraScanner,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_camera_scanner_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CameraAlt,
+                                contentDescription = "Scan real-life chessboard",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Scan Real Board",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Camera finds your best move",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = glass.subtleText
+                            )
+                        }
+                    }
+                    GlassBadge(text = "CAMERA", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

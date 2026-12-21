@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.chess.AiDifficulty
@@ -26,6 +27,8 @@ import com.example.chess.TimeControl
 import com.example.chess.isGameOver
 import com.example.data.AiCoachRepository
 import com.example.data.AiCoachState
+import com.example.data.BoardScanUiState
+import com.example.data.BoardScannerRepository
 import com.example.data.DailyProgress
 import com.example.data.LeaderboardEntry
 import com.example.data.LocalPrefs
@@ -168,7 +171,8 @@ class MonarchViewModel(
     private val appContext: Context,
     private val currentUserId: String,
     private val initialDisplayName: String,
-    private val initialPhotoUrl: String?
+    private val initialPhotoUrl: String?,
+    private val boardScannerRepository: BoardScannerRepository? = null
 ) : ViewModel() {
 
     val soundManager = ChessSoundManager()
@@ -270,6 +274,9 @@ class MonarchViewModel(
 
     private val _puzzleCoachState = MutableStateFlow<AiCoachState>(AiCoachState.Idle)
     val puzzleCoachState: StateFlow<AiCoachState> = _puzzleCoachState.asStateFlow()
+
+    private val _boardScanState = MutableStateFlow<BoardScanUiState>(BoardScanUiState.Idle)
+    val boardScanState: StateFlow<BoardScanUiState> = _boardScanState.asStateFlow()
 
     private var clockJob: Job? = null
     private var aiMoveJob: Job? = null
@@ -1386,6 +1393,31 @@ class MonarchViewModel(
                 }
             }
         }
+    }
+
+    fun analyzeBoardPhoto(bitmap: Bitmap, sideToMove: PieceColor, whiteAtBottom: Boolean) {
+        val scanner = boardScannerRepository ?: run {
+            _boardScanState.value = BoardScanUiState.Error(
+                "Board scanner requires google-services.json (Firebase AI Logic) in this build."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _boardScanState.value = BoardScanUiState.Analyzing
+            scanner.scanBoard(bitmap, sideToMove, whiteAtBottom)
+                .onSuccess { result ->
+                    _boardScanState.value = BoardScanUiState.Success(result)
+                }
+                .onFailure { e ->
+                    _boardScanState.value = BoardScanUiState.Error(
+                        e.localizedMessage ?: "Could not recognize chessboard position."
+                    )
+                }
+        }
+    }
+
+    fun resetBoardScan() {
+        _boardScanState.value = BoardScanUiState.Idle
     }
 
     private fun playSoundForMove(move: ChessMove, status: GameStatus) {
