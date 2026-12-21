@@ -136,29 +136,13 @@ private fun MonarchAppRoot() {
         FirebaseApp.getApps(context).isNotEmpty()
     }
     if (!isFirebaseConfigured) {
-        MonarchTheme(darkTheme = true) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Firebase config missing",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "This build is missing app/google-services.json. Add it as a GitHub Actions secret named GOOGLE_SERVICES_JSON and re-run the Build Android APK workflow to enable sign-in, multiplayer, and cloud features.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        AuthenticatedMonarchApp(
+            currentUserId = "offline_player",
+            displayName = "Offline Player",
+            photoUrl = null,
+            offlineMode = true,
+            onSignedOut = {}
+        )
         return
     }
 
@@ -183,6 +167,7 @@ private fun MonarchAppRoot() {
                 currentUserId = user.uid,
                 displayName = user.displayName ?: "Player",
                 photoUrl = user.photoUrl?.toString(),
+                offlineMode = false,
                 onSignedOut = { currentUser = null }
             )
         }
@@ -194,6 +179,7 @@ private fun AuthenticatedMonarchApp(
     currentUserId: String,
     displayName: String,
     photoUrl: String?,
+    offlineMode: Boolean,
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -205,11 +191,14 @@ private fun AuthenticatedMonarchApp(
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing" }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val repo = if (offlineMode) null else {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    MonarchRepository(FirebaseFirestore.getInstance(databaseId))
+                }
+                val coachRepo = if (offlineMode) null else AiCoachRepository()
                 MonarchViewModel(
-                    repository = MonarchRepository(db),
-                    aiCoachRepository = AiCoachRepository(),
+                    repository = repo,
+                    aiCoachRepository = coachRepo,
                     preferencesManager = PreferencesManager(app.applicationContext),
                     appContext = app.applicationContext,
                     currentUserId = currentUserId,
@@ -405,7 +394,11 @@ private fun AuthenticatedMonarchApp(
                                                     currentTab = MonarchTab.ANALYZE
                                                 },
                                                 onSignOut = {
-                                                    signOutUser(credentialManager, scope, onSignedOut)
+                                                    if (offlineMode) {
+                                                        scope.launch { snackbarHostState.showSnackbar("Running in offline mode (add google-services.json for sign-in).") }
+                                                    } else {
+                                                        signOutUser(credentialManager, scope, onSignedOut)
+                                                    }
                                                 },
                                                 onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                                             )

@@ -159,8 +159,8 @@ data class AnalysisState(
 }
 
 class MonarchViewModel(
-    private val repository: MonarchRepository,
-    private val aiCoachRepository: AiCoachRepository,
+    private val repository: MonarchRepository?,
+    private val aiCoachRepository: AiCoachRepository?,
     private val preferencesManager: PreferencesManager,
     private val appContext: Context,
     private val currentUserId: String,
@@ -176,76 +176,82 @@ class MonarchViewModel(
     val localPrefs: StateFlow<LocalPrefs> = preferencesManager.prefsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), LocalPrefs())
 
-    val profileState: StateFlow<UiState<UserProfile?>> = repository.observeProfile(currentUserId)
-        .map<UserProfile?, UiState<UserProfile?>> { profile ->
+    val profileState: StateFlow<UiState<UserProfile?>> = repository?.observeProfile(currentUserId)
+        ?.map<UserProfile?, UiState<UserProfile?>> { profile ->
             profile?.let {
                 soundManager.enabled = it.soundEnabled
             }
             UiState.Success(profile)
         }
-        .catch { error ->
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load profile."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<UserProfile?>>(UiState.Success(null)).asStateFlow()
 
-    val leaderboardState: StateFlow<UiState<List<LeaderboardEntry>>> = repository.observeLeaderboard(currentUserId)
-        .map<List<LeaderboardEntry>, UiState<List<LeaderboardEntry>>> { UiState.Success(it) }
-        .catch { error ->
+    val leaderboardState: StateFlow<UiState<List<LeaderboardEntry>>> = repository?.observeLeaderboard(currentUserId)
+        ?.map<List<LeaderboardEntry>, UiState<List<LeaderboardEntry>>> { UiState.Success(it) }
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load leaderboard."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<List<LeaderboardEntry>>>(UiState.Success(emptyList())).asStateFlow()
 
-    val gamesHistoryState: StateFlow<UiState<List<SavedGame>>> = repository.observeGames(currentUserId)
-        .map<List<SavedGame>, UiState<List<SavedGame>>> { UiState.Success(it) }
-        .catch { error ->
+    val gamesHistoryState: StateFlow<UiState<List<SavedGame>>> = repository?.observeGames(currentUserId)
+        ?.map<List<SavedGame>, UiState<List<SavedGame>>> { UiState.Success(it) }
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load game history."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<List<SavedGame>>>(UiState.Success(emptyList())).asStateFlow()
 
-    val dailyProgressState: StateFlow<UiState<List<DailyProgress>>> = repository.observeDailyProgress(currentUserId)
-        .map<List<DailyProgress>, UiState<List<DailyProgress>>> { UiState.Success(it) }
-        .catch { error ->
+    val dailyProgressState: StateFlow<UiState<List<DailyProgress>>> = repository?.observeDailyProgress(currentUserId)
+        ?.map<List<DailyProgress>, UiState<List<DailyProgress>>> { UiState.Success(it) }
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load daily progress."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<List<DailyProgress>>>(UiState.Success(emptyList())).asStateFlow()
 
-    val myMatchesState: StateFlow<UiState<List<OnlineMatch>>> = repository.observeMyMatches(currentUserId)
-        .map<List<OnlineMatch>, UiState<List<OnlineMatch>>> { UiState.Success(it) }
-        .catch { error ->
+    val myMatchesState: StateFlow<UiState<List<OnlineMatch>>> = repository?.observeMyMatches(currentUserId)
+        ?.map<List<OnlineMatch>, UiState<List<OnlineMatch>>> { UiState.Success(it) }
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load matches."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<List<OnlineMatch>>>(UiState.Success(emptyList())).asStateFlow()
 
-    val openLobbyState: StateFlow<UiState<List<OnlineMatch>>> = repository.observeOpenLobby(currentUserId)
-        .map<List<OnlineMatch>, UiState<List<OnlineMatch>>> { UiState.Success(it) }
-        .catch { error ->
+    val openLobbyState: StateFlow<UiState<List<OnlineMatch>>> = repository?.observeOpenLobby(currentUserId)
+        ?.map<List<OnlineMatch>, UiState<List<OnlineMatch>>> { UiState.Success(it) }
+        ?.catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error((firestoreError ?: error).message ?: "Failed to load open lobby."))
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        ?: MutableStateFlow<UiState<List<OnlineMatch>>>(UiState.Success(emptyList())).asStateFlow()
 
     private val _activeGame = MutableStateFlow<ActiveGameState?>(null)
     val activeGame: StateFlow<ActiveGameState?> = _activeGame.asStateFlow()
@@ -269,20 +275,29 @@ class MonarchViewModel(
     private var lastObservedMoveCounts = mutableMapOf<String, Long>()
 
     init {
-        viewModelScope.launch {
-            repository.ensureProfileInitialized(currentUserId, initialDisplayName, initialPhotoUrl)
-                .onSuccess { profile ->
-                    soundManager.enabled = profile.soundEnabled
-                    preferencesManager.save(
-                        darkMode = profile.darkMode,
-                        boardTheme = BoardTheme.fromNameSafe(profile.boardTheme),
-                        soundEnabled = profile.soundEnabled,
-                        hapticsEnabled = profile.hapticsEnabled,
-                        notificationsEnabled = profile.notificationsEnabled
-                    )
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.ensureProfileInitialized(currentUserId, initialDisplayName, initialPhotoUrl)
+                    .onSuccess { profile ->
+                        soundManager.enabled = profile.soundEnabled
+                        preferencesManager.save(
+                            darkMode = profile.darkMode,
+                            boardTheme = BoardTheme.fromNameSafe(profile.boardTheme),
+                            soundEnabled = profile.soundEnabled,
+                            hapticsEnabled = profile.hapticsEnabled,
+                            notificationsEnabled = profile.notificationsEnabled
+                        )
+                    }
+            }
+            observeMoveAlerts()
+        } else {
+            viewModelScope.launch {
+                localPrefs.collect { prefs ->
+                    soundManager.enabled = prefs.soundEnabled
                 }
+            }
         }
-        observeMoveAlerts()
         runAnalysisEngine()
     }
 
@@ -297,8 +312,9 @@ class MonarchViewModel(
     }
 
     private fun observeMoveAlerts() {
+        val repo = repository ?: return
         viewModelScope.launch {
-            repository.observeMyMatches(currentUserId)
+            repo.observeMyMatches(currentUserId)
                 .catch { /* Handled by myMatchesState */ }
                 .collect { matches ->
                     val profile = currentProfile()
@@ -336,14 +352,14 @@ class MonarchViewModel(
     fun setDarkMode(enabled: Boolean) {
         viewModelScope.launch {
             preferencesManager.save(darkMode = enabled)
-            repository.updatePreferences(currentUserId, darkMode = enabled)
+            repository?.updatePreferences(currentUserId, darkMode = enabled)
         }
     }
 
     fun setBoardTheme(theme: BoardTheme) {
         viewModelScope.launch {
             preferencesManager.save(boardTheme = theme)
-            repository.updatePreferences(currentUserId, boardTheme = theme)
+            repository?.updatePreferences(currentUserId, boardTheme = theme)
         }
     }
 
@@ -351,21 +367,21 @@ class MonarchViewModel(
         soundManager.enabled = enabled
         viewModelScope.launch {
             preferencesManager.save(soundEnabled = enabled)
-            repository.updatePreferences(currentUserId, soundEnabled = enabled)
+            repository?.updatePreferences(currentUserId, soundEnabled = enabled)
         }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesManager.save(hapticsEnabled = enabled)
-            repository.updatePreferences(currentUserId, hapticsEnabled = enabled)
+            repository?.updatePreferences(currentUserId, hapticsEnabled = enabled)
         }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesManager.save(notificationsEnabled = enabled)
-            repository.updatePreferences(currentUserId, notificationsEnabled = enabled)
+            repository?.updatePreferences(currentUserId, notificationsEnabled = enabled)
         }
     }
 
@@ -375,8 +391,12 @@ class MonarchViewModel(
             postToast("Name must be at least 2 characters.")
             return
         }
+        val repo = repository ?: run {
+            postToast("Offline mode: profile sync requires google-services.json.")
+            return
+        }
         viewModelScope.launch {
-            repository.updatePreferences(currentUserId, displayName = clean)
+            repo.updatePreferences(currentUserId, displayName = clean)
                 .onSuccess { postToast("Profile updated.") }
                 .onFailure { postToast("Could not update profile name.") }
         }
@@ -434,9 +454,13 @@ class MonarchViewModel(
     }
 
     fun createOnlineGame(timeControl: TimeControl, publicLobby: Boolean) {
+        val repo = repository ?: run {
+            postToast("Online multiplayer requires google-services.json in this build.")
+            return
+        }
         viewModelScope.launch {
             val profile = currentProfile()
-            repository.createOnlineMatch(profile, timeControl, publicLobby)
+            repo.createOnlineMatch(profile, timeControl, publicLobby)
                 .onSuccess { match ->
                     postToast(if (publicLobby) "Lobby room ${match.roomCode} created!" else "Private code: ${match.roomCode}")
                     openOnlineMatch(match.roomCode)
@@ -448,9 +472,13 @@ class MonarchViewModel(
     }
 
     fun joinOnlineGame(roomCode: String) {
+        val repo = repository ?: run {
+            postToast("Online multiplayer requires google-services.json in this build.")
+            return
+        }
         viewModelScope.launch {
             val profile = currentProfile()
-            repository.joinOnlineMatch(roomCode, profile)
+            repo.joinOnlineMatch(roomCode, profile)
                 .onSuccess { match ->
                     openOnlineMatch(match.roomCode)
                 }
@@ -461,10 +489,14 @@ class MonarchViewModel(
     }
 
     fun openOnlineMatch(roomCode: String) {
+        val repo = repository ?: run {
+            postToast("Online multiplayer requires google-services.json in this build.")
+            return
+        }
         stopActiveGameJobs()
         val code = roomCode.uppercase()
         onlineMatchJob = viewModelScope.launch {
-            repository.observeMatch(code, currentUserId)
+            repo.observeMatch(code, currentUserId)
                 .catch { e ->
                     postToast("Lost match sync: ${e.localizedMessage}")
                 }
@@ -571,7 +603,7 @@ class MonarchViewModel(
                     _activeGame.update { it?.copy(whiteClockMs = newW, blackClockMs = newB, gameOverTitle = title, gameOverReason = "Time expired") }
                     soundManager.playDefeat()
                     if (g.mode == ActiveGameMode.ONLINE && g.onlineRoomCode != null) {
-                        repository.submitOnlineMove(
+                        repository?.submitOnlineMove(
                             roomCode = g.onlineRoomCode,
                             fen = g.board.toFen(),
                             pgn = g.buildPgn(currentProfile().displayName),
@@ -684,7 +716,7 @@ class MonarchViewModel(
             }
             val onlinePgn = ChessBoard.formatMoveList(updatedHistory.map { it.san })
             viewModelScope.launch {
-                repository.submitOnlineMove(
+                repository?.submitOnlineMove(
                     roomCode = g.onlineRoomCode,
                     fen = nextBoard.toFen(),
                     pgn = onlinePgn,
@@ -791,8 +823,9 @@ class MonarchViewModel(
         val pgn = g.buildPgn(profile.displayName)
         val estimatedAccuracy = (68L + (g.history.size.coerceAtMost(30) / 2L) + if (result == "WIN") 12L else 0L).coerceIn(50L, 98L)
 
+        val repo = repository ?: return
         viewModelScope.launch {
-            repository.recordGameResultAndSave(
+            repo.recordGameResultAndSave(
                 userId = currentUserId,
                 currentProfile = profile,
                 opponentName = g.opponentName,
@@ -875,7 +908,7 @@ class MonarchViewModel(
         if (g.gameOverTitle != null) return
         if (g.mode == ActiveGameMode.ONLINE && g.onlineRoomCode != null) {
             viewModelScope.launch {
-                repository.resignOnlineMatch(g.onlineRoomCode, g.playerColor.name)
+                repository?.resignOnlineMatch(g.onlineRoomCode, g.playerColor.name)
             }
         } else {
             _activeGame.update { it?.copy(gameOverTitle = "Defeat", gameOverReason = "Resignation") }
@@ -887,8 +920,9 @@ class MonarchViewModel(
     fun offerOrAcceptOnlineDraw() {
         val g = _activeGame.value ?: return
         val code = g.onlineRoomCode ?: return
+        val repo = repository ?: return
         viewModelScope.launch {
-            repository.offerOrAcceptDraw(code, currentUserId, g.onlineDrawOfferedBy)
+            repo.offerOrAcceptDraw(code, currentUserId, g.onlineDrawOfferedBy)
                 .onSuccess {
                     if (g.onlineDrawOfferedBy.isEmpty()) postToast("Draw offer sent.")
                 }
@@ -1021,17 +1055,19 @@ class MonarchViewModel(
                 val isDaily = p.puzzle.id == PuzzleLibrary.dailyPuzzle().id && p.category == PuzzleCategory.DAILY
                 val delta = if (p.failedAttempt) 6L else 14L
 
-                viewModelScope.launch {
-                    repository.recordPuzzleSolved(
-                        userId = currentUserId,
-                        currentProfile = profile,
-                        puzzleId = p.puzzle.id,
-                        isDaily = isDaily,
-                        dateKey = PuzzleLibrary.todayKey(),
-                        attempts = (p.attempts + 1).toLong(),
-                        elapsedSeconds = elapsed,
-                        ratingDelta = delta
-                    )
+                repository?.let { repo ->
+                    viewModelScope.launch {
+                        repo.recordPuzzleSolved(
+                            userId = currentUserId,
+                            currentProfile = profile,
+                            puzzleId = p.puzzle.id,
+                            isDaily = isDaily,
+                            dateKey = PuzzleLibrary.todayKey(),
+                            attempts = (p.attempts + 1).toLong(),
+                            elapsedSeconds = elapsed,
+                            ratingDelta = delta
+                        )
+                    }
                 }
 
                 if (p.rushActive) {
@@ -1161,8 +1197,12 @@ class MonarchViewModel(
             appendLine("Winning move (UCI): ${p.puzzle.solutionUci.joinToString(" ")}")
             appendLine("State why the tactic works and what idea the player should remember.")
         }
+        val coach = aiCoachRepository ?: run {
+            _puzzleCoachState.value = AiCoachState.Error("AI Coach requires google-services.json in this build.")
+            return
+        }
         viewModelScope.launch {
-            aiCoachRepository.streamAnalysis(prompt).collect { state ->
+            coach.streamAnalysis(prompt).collect { state ->
                 _puzzleCoachState.value = state
             }
         }
@@ -1300,11 +1340,15 @@ class MonarchViewModel(
             if (movesStr.isNotEmpty()) appendLine("Moves played so far: $movesStr")
             appendLine("Give: (1) Position summary, (2) Key threat or tactical motif, (3) Best plan for the side to move.")
         }
+        val coach = aiCoachRepository ?: run {
+            _aiCoachState.value = AiCoachState.Error("AI Coach requires google-services.json in this build.")
+            return
+        }
         viewModelScope.launch {
-            aiCoachRepository.streamAnalysis(prompt).collect { state ->
+            coach.streamAnalysis(prompt).collect { state ->
                 _aiCoachState.value = state
                 if (state is AiCoachState.Success && a.linkedGameId != null) {
-                    repository.saveAiAnalysisForGame(currentUserId, a.linkedGameId, state.text)
+                    repository?.saveAiAnalysisForGame(currentUserId, a.linkedGameId, state.text)
                 }
             }
         }
