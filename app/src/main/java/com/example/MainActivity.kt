@@ -225,6 +225,7 @@ private fun AuthenticatedMonarchApp(
     val profile = (profileState as? UiState.Success)?.data
     val darkMode = profile?.darkMode ?: localPrefs.darkMode
     val boardTheme = profile?.boardTheme?.let { BoardTheme.fromNameSafe(it) } ?: localPrefs.boardTheme
+    val pieceCustomization = localPrefs.pieceCustomization
     val soundEnabled = profile?.soundEnabled ?: localPrefs.soundEnabled
     val hapticsEnabled = profile?.hapticsEnabled ?: localPrefs.hapticsEnabled
     val notificationsEnabled = profile?.notificationsEnabled ?: localPrefs.notificationsEnabled
@@ -262,6 +263,7 @@ private fun AuthenticatedMonarchApp(
                         playerName = profile?.displayName ?: displayName,
                         playerRating = profile?.rating ?: 1200L,
                         boardTheme = boardTheme,
+                        pieceCustomization = pieceCustomization,
                         soundEnabled = soundEnabled,
                         onSquareTap = viewModel::onActiveSquareTap,
                         onSelectPromotion = viewModel::selectPromotion,
@@ -273,6 +275,11 @@ private fun AuthenticatedMonarchApp(
                         onResign = viewModel::resignActiveGame,
                         onDrawOffer = viewModel::offerOrAcceptOnlineDraw,
                         onToggleSound = { viewModel.setSoundEnabled(!soundEnabled) },
+                        onSetBoardTheme = viewModel::setBoardTheme,
+                        onSelectPiecePreset = viewModel::applyPiecePreset,
+                        onSelectPieceStyle = viewModel::setPieceStyle,
+                        onSelectLightTint = viewModel::setLightPieceTint,
+                        onSelectDarkTint = viewModel::setDarkPieceTint,
                         onRematch = viewModel::rematchActiveGame,
                         onAnalyze = {
                             viewModel.openActiveGameInAnalysis()
@@ -352,6 +359,7 @@ private fun AuthenticatedMonarchApp(
                                                 coachState = puzzleCoachState,
                                                 profile = profile,
                                                 boardTheme = boardTheme,
+                                                pieceCustomization = pieceCustomization,
                                                 onSelectPuzzle = viewModel::selectPuzzle,
                                                 onStartRush = viewModel::startTacticalRush,
                                                 onSquareTap = viewModel::onPuzzleSquareTap,
@@ -364,6 +372,7 @@ private fun AuthenticatedMonarchApp(
                                                 state = analysisState,
                                                 coachState = aiCoachState,
                                                 boardTheme = boardTheme,
+                                                pieceCustomization = pieceCustomization,
                                                 onSquareTap = viewModel::onAnalysisSquareTap,
                                                 onStepTo = viewModel::analysisStepTo,
                                                 onToggleArrow = viewModel::toggleAnalysisArrow,
@@ -380,11 +389,16 @@ private fun AuthenticatedMonarchApp(
                                                 gamesState = gamesState,
                                                 darkMode = darkMode,
                                                 boardTheme = boardTheme,
+                                                pieceCustomization = pieceCustomization,
                                                 soundEnabled = soundEnabled,
                                                 hapticsEnabled = hapticsEnabled,
                                                 notificationsEnabled = notificationsEnabled,
                                                 onSetDarkMode = viewModel::setDarkMode,
                                                 onSetBoardTheme = viewModel::setBoardTheme,
+                                                onSelectPiecePreset = viewModel::applyPiecePreset,
+                                                onSelectPieceStyle = viewModel::setPieceStyle,
+                                                onSelectLightTint = viewModel::setLightPieceTint,
+                                                onSelectDarkTint = viewModel::setDarkPieceTint,
                                                 onSetSound = viewModel::setSoundEnabled,
                                                 onSetHaptics = viewModel::setHapticsEnabled,
                                                 onSetNotifications = viewModel::setNotificationsEnabled,
@@ -405,15 +419,12 @@ private fun AuthenticatedMonarchApp(
                                         }
                                     }
 
-                                    // Floating Liquid Glass Bottom Navigation Bar on phones
+                                    // Crisp docked pure-AMOLED Bottom Navigation Bar on phones
                                     if (!isWide) {
                                         GlassBottomNav(
                                             currentTab = currentTab,
                                             onSelectTab = { currentTab = it },
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .navigationBarsPadding()
-                                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                            modifier = Modifier.align(Alignment.BottomCenter)
                                         )
                                     }
                                 }
@@ -428,7 +439,7 @@ private fun AuthenticatedMonarchApp(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = if (activeGame == null) 88.dp else 16.dp, start = 16.dp, end = 16.dp)
+                    .padding(bottom = if (activeGame == null) 76.dp else 16.dp, start = 16.dp, end = 16.dp)
             )
         }
     }
@@ -440,61 +451,58 @@ private fun GlassBottomNav(
     onSelectTab: (MonarchTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glass = LocalGlassTokens.current
-    val shape = RoundedCornerShape(28.dp)
-    Row(
+    val tokens = LocalGlassTokens.current
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 460.dp)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        glass.canvasBase.copy(alpha = if (glass.isDark) 0.78f else 0.90f),
-                        glass.panelTop.copy(alpha = if (glass.isDark) 0.88f else 0.92f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom)),
-                shape = shape
-            )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+            .background(tokens.panelTop)
+            .navigationBarsPadding()
     ) {
-        MonarchTab.entries.forEach { tab ->
-            val selected = tab == currentTab
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        else Color.Transparent
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.borderTop)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MonarchTab.entries.forEach { tab ->
+                val selected = tab == currentTab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else Color.Transparent
+                        )
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 8.dp)
+                        .testTag(tab.tag),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.label,
+                        tint = if (selected) MaterialTheme.colorScheme.primary else tokens.subtleText,
+                        modifier = Modifier.size(22.dp)
                     )
-                    .clickable { onSelectTab(tab) }
-                    .padding(vertical = 8.dp)
-                    .testTag(tab.tag),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = tab.label,
-                    tint = if (selected) MaterialTheme.colorScheme.primary else glass.subtleText,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = if (selected) MaterialTheme.colorScheme.primary else glass.subtleText,
-                    maxLines = 1
-                )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (selected) MaterialTheme.colorScheme.primary else tokens.subtleText,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

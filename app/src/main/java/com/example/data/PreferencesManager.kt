@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.chess.BoardTheme
+import com.example.chess.PieceCustomization
+import com.example.chess.PieceStyle
+import com.example.chess.PieceTint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -14,6 +17,7 @@ private val Context.monarchDataStore by preferencesDataStore(name = "monarch_pre
 data class LocalPrefs(
     val darkMode: Boolean = true,
     val boardTheme: BoardTheme = BoardTheme.EMERALD_GLASS,
+    val pieceCustomization: PieceCustomization = PieceCustomization(),
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true
@@ -22,6 +26,9 @@ data class LocalPrefs(
 class PreferencesManager(private val context: Context) {
     private val keyDarkMode = booleanPreferencesKey("dark_mode")
     private val keyBoardTheme = stringPreferencesKey("board_theme")
+    private val keyPieceStyle = stringPreferencesKey("piece_style")
+    private val keyLightPieceTint = stringPreferencesKey("light_piece_tint")
+    private val keyDarkPieceTint = stringPreferencesKey("dark_piece_tint")
     private val keySound = booleanPreferencesKey("sound_enabled")
     private val keyHaptics = booleanPreferencesKey("haptics_enabled")
     private val keyNotifications = booleanPreferencesKey("notifications_enabled")
@@ -30,6 +37,11 @@ class PreferencesManager(private val context: Context) {
         LocalPrefs(
             darkMode = prefs[keyDarkMode] ?: true,
             boardTheme = BoardTheme.fromNameSafe(prefs[keyBoardTheme] ?: BoardTheme.EMERALD_GLASS.name),
+            pieceCustomization = PieceCustomization(
+                style = PieceStyle.fromNameSafe(prefs[keyPieceStyle] ?: PieceStyle.CLASSIC_INK.name),
+                lightTint = PieceTint.fromNameSafe(prefs[keyLightPieceTint] ?: PieceTint.PURE_WHITE.name, PieceTint.PURE_WHITE),
+                darkTint = PieceTint.fromNameSafe(prefs[keyDarkPieceTint] ?: PieceTint.SLATE_INK.name, PieceTint.SLATE_INK)
+            ),
             soundEnabled = prefs[keySound] ?: true,
             hapticsEnabled = prefs[keyHaptics] ?: true,
             notificationsEnabled = prefs[keyNotifications] ?: true
@@ -39,6 +51,9 @@ class PreferencesManager(private val context: Context) {
     suspend fun save(
         darkMode: Boolean? = null,
         boardTheme: BoardTheme? = null,
+        pieceStyle: PieceStyle? = null,
+        lightPieceTint: PieceTint? = null,
+        darkPieceTint: PieceTint? = null,
         soundEnabled: Boolean? = null,
         hapticsEnabled: Boolean? = null,
         notificationsEnabled: Boolean? = null
@@ -46,6 +61,9 @@ class PreferencesManager(private val context: Context) {
         context.monarchDataStore.edit { prefs ->
             darkMode?.let { prefs[keyDarkMode] = it }
             boardTheme?.let { prefs[keyBoardTheme] = it.name }
+            pieceStyle?.let { prefs[keyPieceStyle] = it.name }
+            lightPieceTint?.let { prefs[keyLightPieceTint] = it.name }
+            darkPieceTint?.let { prefs[keyDarkPieceTint] = it.name }
             soundEnabled?.let { prefs[keySound] = it }
             hapticsEnabled?.let { prefs[keyHaptics] = it }
             notificationsEnabled?.let { prefs[keyNotifications] = it }

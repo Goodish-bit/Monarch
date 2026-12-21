@@ -148,8 +148,8 @@ fun PlayHubScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(196.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .border(1.dp, glass.borderTop, RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(18.dp))
                     .clickable {
                         onPlayAi(selectedDifficulty, null, selectedColor, selectedTime)
                     }
@@ -165,7 +165,7 @@ fun PlayHubScreen(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(Color(0xE0070B14), Color(0x55070B14), Color.Transparent)
+                                colors = listOf(Color(0xEE000000), Color(0x88000000), Color.Transparent)
                             )
                         )
                 )

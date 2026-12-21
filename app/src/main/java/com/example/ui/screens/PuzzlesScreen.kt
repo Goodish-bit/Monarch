@@ -48,6 +48,7 @@ import com.example.R
 import com.example.chess.BoardTheme
 import com.example.chess.ChessPuzzle
 import com.example.chess.PieceColor
+import com.example.chess.PieceCustomization
 import com.example.chess.PuzzleCategory
 import com.example.chess.PuzzleLibrary
 import com.example.chess.Square
@@ -67,6 +68,7 @@ fun PuzzlesScreen(
     coachState: AiCoachState,
     profile: UserProfile?,
     boardTheme: BoardTheme,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     onSelectPuzzle: (ChessPuzzle, PuzzleCategory) -> Unit,
     onStartRush: () -> Unit,
     onSquareTap: (Square) -> Unit,
@@ -237,6 +239,7 @@ fun PuzzlesScreen(
                 ChessBoardView(
                     board = puzzleState.board,
                     theme = boardTheme,
+                    pieceCustomization = pieceCustomization,
                     selectedSquare = puzzleState.selectedSquare,
                     legalMoves = puzzleState.legalMoves,
                     lastMove = puzzleState.lastMove,

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
 import com.example.chess.ChessBoard
+import com.example.chess.PieceCustomization
 import com.example.chess.PuzzleLibrary
 import com.example.chess.Square
 import com.example.data.AiCoachState
@@ -69,6 +70,7 @@ fun AnalysisScreen(
     state: AnalysisState,
     coachState: AiCoachState,
     boardTheme: BoardTheme,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     onSquareTap: (Square) -> Unit,
     onStepTo: (Int) -> Unit,
     onToggleArrow: () -> Unit,
@@ -164,6 +166,7 @@ fun AnalysisScreen(
             ChessBoardView(
                 board = state.currentBoard,
                 theme = boardTheme,
+                pieceCustomization = pieceCustomization,
                 selectedSquare = state.selectedSquare,
                 legalMoves = state.legalMoves,
                 lastMove = state.lastMove,

@@ -15,6 +15,9 @@ import com.example.chess.EvaluationResult
 import com.example.chess.GameStatus
 import com.example.chess.MoveQuality
 import com.example.chess.PieceColor
+import com.example.chess.PiecePreset
+import com.example.chess.PieceStyle
+import com.example.chess.PieceTint
 import com.example.chess.PieceType
 import com.example.chess.PuzzleCategory
 import com.example.chess.PuzzleLibrary
@@ -360,6 +363,34 @@ class MonarchViewModel(
         viewModelScope.launch {
             preferencesManager.save(boardTheme = theme)
             repository?.updatePreferences(currentUserId, boardTheme = theme)
+        }
+    }
+
+    fun setPieceStyle(style: PieceStyle) {
+        viewModelScope.launch {
+            preferencesManager.save(pieceStyle = style)
+        }
+    }
+
+    fun setLightPieceTint(tint: PieceTint) {
+        viewModelScope.launch {
+            preferencesManager.save(lightPieceTint = tint)
+        }
+    }
+
+    fun setDarkPieceTint(tint: PieceTint) {
+        viewModelScope.launch {
+            preferencesManager.save(darkPieceTint = tint)
+        }
+    }
+
+    fun applyPiecePreset(preset: PiecePreset) {
+        viewModelScope.launch {
+            preferencesManager.save(
+                pieceStyle = preset.style,
+                lightPieceTint = preset.lightTint,
+                darkPieceTint = preset.darkTint
+            )
         }
     }
 

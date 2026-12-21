@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -32,18 +34,22 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FlipCameraAndroid
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
 import com.example.chess.PieceColor
+import com.example.chess.PieceCustomization
+import com.example.chess.PiecePreset
+import com.example.chess.PieceStyle
+import com.example.chess.PieceTint
 import com.example.chess.PieceType
 import com.example.chess.Square
 import com.example.ui.components.ChessBoardView
@@ -66,6 +76,7 @@ import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.HorizontalEvalBar
 import com.example.ui.components.LiquidAuroraBackground
+import com.example.ui.components.PieceCustomizerContent
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.PgnExporter
@@ -73,12 +84,14 @@ import com.example.viewmodel.ActiveGameMode
 import com.example.viewmodel.ActiveGameState
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameScreen(
     game: ActiveGameState,
     playerName: String,
     playerRating: Long,
     boardTheme: BoardTheme,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     soundEnabled: Boolean,
     onSquareTap: (Square) -> Unit,
     onSelectPromotion: (PieceType) -> Unit,
@@ -90,6 +103,11 @@ fun GameScreen(
     onResign: () -> Unit,
     onDrawOffer: () -> Unit,
     onToggleSound: () -> Unit,
+    onSetBoardTheme: (BoardTheme) -> Unit = {},
+    onSelectPiecePreset: (PiecePreset) -> Unit = {},
+    onSelectPieceStyle: (PieceStyle) -> Unit = {},
+    onSelectLightTint: (PieceTint) -> Unit = {},
+    onSelectDarkTint: (PieceTint) -> Unit = {},
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
     onBack: () -> Unit,
@@ -100,6 +118,7 @@ fun GameScreen(
     val context = LocalContext.current
     val glass = LocalGlassTokens.current
     var showResignDialog by remember { mutableStateOf(false) }
+    var showStyleSheet by remember { mutableStateOf(false) }
 
     val topColor = if (game.flipped) PieceColor.WHITE else PieceColor.BLACK
     val bottomColor = topColor.opposite()
@@ -163,6 +182,9 @@ fun GameScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { showStyleSheet = true }, modifier = Modifier.testTag("game_customize_button")) {
+                            Icon(Icons.Outlined.Palette, contentDescription = "Customize board and pieces")
+                        }
                         IconButton(onClick = onToggleSound, modifier = Modifier.testTag("game_sound_toggle")) {
                             Icon(
                                 imageVector = if (soundEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
@@ -238,6 +260,7 @@ fun GameScreen(
                 ChessBoardView(
                     board = game.board,
                     theme = boardTheme,
+                    pieceCustomization = pieceCustomization,
                     selectedSquare = game.selectedSquare,
                     legalMoves = game.legalMoves,
                     lastMove = game.lastMove,
@@ -369,6 +392,37 @@ fun GameScreen(
                 TextButton(onClick = { showResignDialog = false }) { Text("Cancel") }
             }
         )
+    }
+
+    // In-game Piece & Board Customizer Bottom Sheet
+    if (showStyleSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showStyleSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Customize Board & Pieces", style = MaterialTheme.typography.titleLarge)
+                PieceCustomizerContent(
+                    boardTheme = boardTheme,
+                    customization = pieceCustomization,
+                    onSelectPreset = onSelectPiecePreset,
+                    onSelectStyle = onSelectPieceStyle,
+                    onSelectLightTint = onSelectLightTint,
+                    onSelectDarkTint = onSelectDarkTint,
+                    showBoardThemes = true,
+                    onSelectBoardTheme = onSetBoardTheme
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
     }
 
     // Game Over Result Dialog

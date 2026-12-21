@@ -69,12 +69,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.chess.BoardTheme
+import com.example.chess.PieceCustomization
+import com.example.chess.PiecePreset
+import com.example.chess.PieceStyle
+import com.example.chess.PieceTint
 import com.example.data.LeaderboardEntry
 import com.example.data.SavedGame
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
+import com.example.ui.components.PieceCustomizerCard
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.MoveNotificationManager
@@ -87,11 +92,16 @@ fun CompeteScreen(
     gamesState: UiState<List<SavedGame>>,
     darkMode: Boolean,
     boardTheme: BoardTheme,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     notificationsEnabled: Boolean,
     onSetDarkMode: (Boolean) -> Unit,
     onSetBoardTheme: (BoardTheme) -> Unit,
+    onSelectPiecePreset: (PiecePreset) -> Unit = {},
+    onSelectPieceStyle: (PieceStyle) -> Unit = {},
+    onSelectLightTint: (PieceTint) -> Unit = {},
+    onSelectDarkTint: (PieceTint) -> Unit = {},
     onSetSound: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
@@ -211,11 +221,23 @@ fun CompeteScreen(
             }
         }
 
+        // Chess Pieces Customizer
+        item {
+            PieceCustomizerCard(
+                boardTheme = boardTheme,
+                customization = pieceCustomization,
+                onSelectPreset = onSelectPiecePreset,
+                onSelectStyle = onSelectPieceStyle,
+                onSelectLightTint = onSelectLightTint,
+                onSelectDarkTint = onSelectDarkTint
+            )
+        }
+
         // Preferences (Dark Mode, Sound, Haptics, Notifications)
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PreferenceToggle(Icons.Outlined.DarkMode, "Obsidian Dark Mode", "Switch between dark and alabaster glass", darkMode, onSetDarkMode, "toggle_dark_mode")
+                    PreferenceToggle(Icons.Outlined.DarkMode, "AMOLED Dark Mode", "Pure #000000 black or crisp matte light", darkMode, onSetDarkMode, "toggle_dark_mode")
                     PreferenceToggle(Icons.Outlined.VolumeUp, "Sound Effects", "Move, capture, check & victory tones", soundEnabled, onSetSound, "toggle_sound")
                     PreferenceToggle(Icons.Outlined.Vibration, "Haptic Feedback", "Subtle tactile feel on board taps", hapticsEnabled, onSetHaptics, "toggle_haptics")
                     PreferenceToggle(

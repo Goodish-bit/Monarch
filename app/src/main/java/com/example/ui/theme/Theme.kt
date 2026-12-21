@@ -27,85 +27,87 @@ data class GlassTokens(
     val canvasBase: Color
 )
 
-private val DarkGlassTokens = GlassTokens(
+private val AmoledTokens = GlassTokens(
     isDark = true,
-    panelTop = Color.White.copy(alpha = 0.105f),
-    panelBottom = Color.White.copy(alpha = 0.04f),
-    borderTop = Color.White.copy(alpha = 0.28f),
-    borderBottom = Color.White.copy(alpha = 0.07f),
-    highlightPill = Color(0xFF34D399).copy(alpha = 0.18f),
+    panelTop = AmoledSurface,
+    panelBottom = AmoledSurface,
+    borderTop = AmoledBorder,
+    borderBottom = AmoledBorder,
+    highlightPill = EmeraldGlow.copy(alpha = 0.14f),
     subtleText = TextLightSecondary,
-    auroraEmerald = Color(0xFF10B981).copy(alpha = 0.22f),
-    auroraGold = Color(0xFFF59E0B).copy(alpha = 0.13f),
-    auroraSapphire = Color(0xFF3B82F6).copy(alpha = 0.14f),
-    canvasBase = ObsidianBg
+    auroraEmerald = Color.Transparent,
+    auroraGold = Color.Transparent,
+    auroraSapphire = Color.Transparent,
+    canvasBase = AmoledBlack
 )
 
-private val LightGlassTokens = GlassTokens(
+private val MatteLightTokens = GlassTokens(
     isDark = false,
-    panelTop = Color.White.copy(alpha = 0.86f),
-    panelBottom = Color.White.copy(alpha = 0.62f),
-    borderTop = Color.White.copy(alpha = 0.96f),
-    borderBottom = Color(0xFF0F172A).copy(alpha = 0.10f),
-    highlightPill = Color(0xFF059669).copy(alpha = 0.14f),
+    panelTop = MatteLightSurface,
+    panelBottom = MatteLightSurface,
+    borderTop = MatteLightBorder,
+    borderBottom = MatteLightBorder,
+    highlightPill = EmeraldDeep.copy(alpha = 0.12f),
     subtleText = TextDarkSecondary,
-    auroraEmerald = Color(0xFF10B981).copy(alpha = 0.16f),
-    auroraGold = Color(0xFFF59E0B).copy(alpha = 0.11f),
-    auroraSapphire = Color(0xFF3B82F6).copy(alpha = 0.12f),
-    canvasBase = AlabasterBg
+    auroraEmerald = Color.Transparent,
+    auroraGold = Color.Transparent,
+    auroraSapphire = Color.Transparent,
+    canvasBase = MatteLightBg
 )
 
-val LocalGlassTokens = staticCompositionLocalOf { DarkGlassTokens }
+val LocalGlassTokens = staticCompositionLocalOf { AmoledTokens }
 
 private val DarkColorScheme = darkColorScheme(
     primary = EmeraldGlow,
-    onPrimary = Color(0xFF04261B),
-    primaryContainer = Color(0xFF0F3B2E),
-    onPrimaryContainer = Color(0xFFB5F7DC),
+    onPrimary = Color(0xFF041F0E),
+    primaryContainer = Color(0xFF0C2B18),
+    onPrimaryContainer = Color(0xFFBBF7D0),
     secondary = SovereignGold,
-    onSecondary = Color(0xFF2B1A00),
-    secondaryContainer = Color(0xFF42310E),
-    onSecondaryContainer = Color(0xFFFEE5A8),
+    onSecondary = Color(0xFF231600),
+    secondaryContainer = Color(0xFF2D2105),
+    onSecondaryContainer = Color(0xFFFEF08A),
     tertiary = SapphireMist,
-    onTertiary = Color(0xFF082247),
-    background = ObsidianBg,
+    onTertiary = Color(0xFF062033),
+    background = AmoledBlack,
     onBackground = TextLightPrimary,
-    surface = ObsidianSurface,
+    surface = AmoledSurface,
     onSurface = TextLightPrimary,
-    surfaceVariant = ObsidianSurfaceVariant,
+    surfaceVariant = AmoledSurfaceElevated,
     onSurfaceVariant = TextLightSecondary,
     error = CoralAlert,
-    onError = Color(0xFF3B0909),
-    outline = Color.White.copy(alpha = 0.16f)
+    onError = Color.White,
+    outline = AmoledBorder,
+    outlineVariant = AmoledSurfaceHigh
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = EmeraldDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD1FAE5),
-    onPrimaryContainer = Color(0xFF064E3B),
+    primaryContainer = Color(0xFFDCFCE7),
+    onPrimaryContainer = Color(0xFF14532D),
     secondary = GoldDeep,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFFEF3C7),
     onSecondaryContainer = Color(0xFF78350F),
-    tertiary = Color(0xFF2563EB),
+    tertiary = Color(0xFF0284C7),
     onTertiary = Color.White,
-    background = AlabasterBg,
+    background = MatteLightBg,
     onBackground = TextDarkPrimary,
-    surface = AlabasterSurface,
+    surface = MatteLightSurface,
     onSurface = TextDarkPrimary,
-    surfaceVariant = AlabasterSurfaceVariant,
+    surfaceVariant = MatteLightSurfaceVariant,
     onSurfaceVariant = TextDarkSecondary,
     error = Color(0xFFDC2626),
     onError = Color.White,
-    outline = Color(0xFF0F172A).copy(alpha = 0.14f)
+    outline = MatteLightBorder,
+    outlineVariant = MatteLightSurfaceVariant
 )
 
 val MonarchShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable
@@ -114,9 +116,9 @@ fun MonarchTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val glass = if (darkTheme) DarkGlassTokens else LightGlassTokens
+    val tokens = if (darkTheme) AmoledTokens else MatteLightTokens
 
-    CompositionLocalProvider(LocalGlassTokens provides glass) {
+    CompositionLocalProvider(LocalGlassTokens provides tokens) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = MonarchTypography,

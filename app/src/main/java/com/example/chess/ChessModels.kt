@@ -203,6 +203,66 @@ enum class BoardTheme(
     }
 }
 
+enum class PieceStyle(val displayName: String, val subtitle: String) {
+    GOLDEN_MODERN("Golden Modern", "Layered plinths & sculpted shading"),
+    CLASSIC_INK("Classic Ink", "Bold tournament line-art & cutouts"),
+    ROYAL_NEO("Royal Neo", "Balanced modern tournament set"),
+    MINIMAL_FLAT("Minimal Flat", "Crisp high-contrast geometric");
+
+    companion object {
+        fun fromNameSafe(name: String): PieceStyle =
+            entries.firstOrNull { it.name == name } ?: CLASSIC_INK
+    }
+}
+
+enum class PieceTint(
+    val displayName: String,
+    val fill: Color,
+    val shade: Color,
+    val highlight: Color,
+    val stroke: Color,
+    val detail: Color
+) {
+    PURE_WHITE("White", Color(0xFFFFFFFF), Color(0xFFE4E4E7), Color(0xFFFFFFFF), Color(0xFF09090B), Color(0xFF18181B)),
+    IVORY("Ivory", Color(0xFFFEF9EC), Color(0xFFE5D4B2), Color(0xFFFFFFFF), Color(0xFF292524), Color(0xFF44403C)),
+    AMBER_GOLD("Gold", Color(0xFFFBBF24), Color(0xFFD97706), Color(0xFFFDE047), Color(0xFF92400E), Color(0xFF451A03)),
+    SLATE_INK("Obsidian", Color(0xFF111114), Color(0xFF000000), Color(0xFF2D2D36), Color(0xFF09090B), Color(0xFFFAFAFA)),
+    CARBON("Charcoal", Color(0xFF27272A), Color(0xFF141417), Color(0xFF3F3F46), Color(0xFFFAFAFA), Color(0xFFF4F4F5)),
+    EMERALD("Emerald", Color(0xFF10B981), Color(0xFF047857), Color(0xFF6EE7B7), Color(0xFF022C22), Color(0xFFECFDF5)),
+    CRIMSON("Crimson", Color(0xFFDC2626), Color(0xFF991B1B), Color(0xFFFCA5A5), Color(0xFF450A0A), Color(0xFFFEF2F2)),
+    SAPPHIRE("Sapphire", Color(0xFF3B82F6), Color(0xFF1D4ED8), Color(0xFF93C5FD), Color(0xFF172554), Color(0xFFEFF6FF)),
+    ROSE("Rose", Color(0xFFF43F5E), Color(0xFFBE123C), Color(0xFFFDA4AF), Color(0xFF4C0519), Color(0xFFFFF1F2)),
+    TEAL("Cyan", Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFF67E8F9), Color(0xFF083344), Color(0xFFECFEFF));
+
+    companion object {
+        fun fromNameSafe(name: String, fallback: PieceTint): PieceTint =
+            entries.firstOrNull { it.name == name } ?: fallback
+    }
+}
+
+data class PieceCustomization(
+    val style: PieceStyle = PieceStyle.CLASSIC_INK,
+    val lightTint: PieceTint = PieceTint.PURE_WHITE,
+    val darkTint: PieceTint = PieceTint.SLATE_INK
+) {
+    fun tintFor(color: PieceColor): PieceTint =
+        if (color == PieceColor.WHITE) lightTint else darkTint
+}
+
+enum class PiecePreset(
+    val displayName: String,
+    val style: PieceStyle,
+    val lightTint: PieceTint,
+    val darkTint: PieceTint
+) {
+    INK_TOURNAMENT("Classic Ink", PieceStyle.CLASSIC_INK, PieceTint.PURE_WHITE, PieceTint.SLATE_INK),
+    GOLDEN_ROYAL("Amber Gold", PieceStyle.GOLDEN_MODERN, PieceTint.AMBER_GOLD, PieceTint.SLATE_INK),
+    GOLD_AND_IVORY("Gold & Ivory", PieceStyle.GOLDEN_MODERN, PieceTint.IVORY, PieceTint.AMBER_GOLD),
+    NEO_CONTRAST("Royal Neo", PieceStyle.ROYAL_NEO, PieceTint.IVORY, PieceTint.CARBON),
+    EMERALD_OLED("Emerald", PieceStyle.CLASSIC_INK, PieceTint.PURE_WHITE, PieceTint.EMERALD),
+    CRIMSON_DUO("Crimson", PieceStyle.MINIMAL_FLAT, PieceTint.IVORY, PieceTint.CRIMSON)
+}
+
 enum class TimeControl(val label: String, val initialMs: Long, val incrementMs: Long) {
     BULLET_1_0("1+0 Bullet", 60_000L, 0L),
     BLITZ_3_2("3+2 Blitz", 180_000L, 2_000L),
