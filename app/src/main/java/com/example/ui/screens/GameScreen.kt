@@ -93,6 +93,7 @@ import com.example.util.PgnExporter
 import com.example.viewmodel.ActiveGameMode
 import com.example.viewmodel.ActiveGameState
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -488,12 +489,23 @@ fun GameScreen(
         }
     }
 
-    // Minimalist Game Over / Checkmate Result Card
+    // Minimalist Game Over / Checkmate Result Card (delayed on checkmate so king crumble plays unobstructed)
     if (game.gameOverTitle != null) {
         val status = remember(game.board) { game.board.evaluateStatus() }
         val isCheckmateEnd = status == GameStatus.CHECKMATE_WHITE_WINS ||
             status == GameStatus.CHECKMATE_BLACK_WINS ||
             game.gameOverReason?.contains("Checkmate", ignoreCase = true) == true
+        var showResultDialog by remember(game.gameOverTitle, isCheckmateEnd) {
+            mutableStateOf(!isCheckmateEnd)
+        }
+        LaunchedEffect(game.gameOverTitle, isCheckmateEnd) {
+            if (isCheckmateEnd) {
+                delay(1650L)
+                showResultDialog = true
+            } else {
+                showResultDialog = true
+            }
+        }
         val accentColor = when {
             game.gameOverTitle.contains("Victory", ignoreCase = true) ||
                 game.gameOverTitle.contains("Wins", ignoreCase = true) -> MaterialTheme.colorScheme.primary
@@ -505,7 +517,8 @@ fun GameScreen(
             GameStatus.CHECKMATE_BLACK_WINS -> PieceColor.BLACK
             else -> game.playerColor
         }
-        Dialog(onDismissRequest = onBack) {
+        if (showResultDialog) {
+            Dialog(onDismissRequest = onBack) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -607,6 +620,7 @@ fun GameScreen(
                     }
                 }
             }
+        }
         }
     }
 }
