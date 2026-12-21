@@ -109,8 +109,8 @@ fun PuzzlesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(142.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, glass.borderTop, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(16.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_puzzle_banner_1797831828332),
@@ -123,7 +123,7 @@ fun PuzzlesScreen(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(Color(0xE6070B14), Color(0x80070B14), Color.Transparent)
+                                colors = listOf(Color(0xEE000000), Color(0x88000000), Color.Transparent)
                             )
                         )
                 )
@@ -144,7 +144,7 @@ fun PuzzlesScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { onSelectPuzzle(daily, PuzzleCategory.DAILY) },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp).testTag("load_daily_puzzle_button")
                         ) {
                             Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -153,7 +153,7 @@ fun PuzzlesScreen(
                         }
                         OutlinedButton(
                             onClick = onStartRush,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp).testTag("start_rush_button")
                         ) {
                             Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))

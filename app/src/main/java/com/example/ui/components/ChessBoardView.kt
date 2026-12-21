@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -38,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.example.chess.BoardTheme
 import com.example.chess.ChessBoard
 import com.example.chess.ChessMove
+import com.example.chess.GameStatus
 import com.example.chess.PieceCustomization
 import com.example.chess.Square
 import com.example.ui.theme.LocalGlassTokens
+import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -61,9 +64,13 @@ fun ChessBoardView(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
+    val boardStatus = remember(board) { board.evaluateStatus() }
+    val isCheckmate = boardStatus == GameStatus.CHECKMATE_WHITE_WINS ||
+        boardStatus == GameStatus.CHECKMATE_BLACK_WINS
     val inCheckSquare = remember(board) {
         if (board.isInCheck(board.sideToMove)) board.findKing(board.sideToMove) else null
     }
+    val matedKingSquare = if (isCheckmate) inCheckSquare else null
     val legalTargets = remember(legalMoves) { legalMoves.map { it.to }.toSet() }
 
     val pulseTransition = rememberInfiniteTransition(label = "checkPulse")
@@ -73,6 +80,26 @@ fun ChessBoardView(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "checkAlpha"
     )
+    val matePulse by pulseTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "matePulse"
+    )
+
+    // One-shot burst animation when checkmate occurs
+    val mateProgress = remember { Animatable(0f) }
+    LaunchedEffect(isCheckmate, board) {
+        if (isCheckmate) {
+            mateProgress.snapTo(0f)
+            mateProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing)
+            )
+        } else {
+            mateProgress.snapTo(0f)
+        }
+    }
 
     // Smooth snappy slide animation for the most recent moved piece
     val slideProgress = remember { Animatable(1f) }
@@ -258,6 +285,93 @@ fun ChessBoardView(
             }
             hintMoveArrow?.let { move ->
                 drawMoveArrow(move, cellSize, flipped, Color(0xE6FBBF24))
+            }
+
+            // 6. Minimalist checkmate effects (dim vignette + expanding shockwaves + geometric sparks)
+            if (isCheckmate && matedKingSquare != null) {
+                val p = mateProgress.value
+                val vr = if (flipped) 7 - matedKingSquare.row else matedKingSquare.row
+                val vc = if (flipped) 7 - matedKingSquare.col else matedKingSquare.col
+                val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
+
+                // Subtle spotlight vignette dimming non-mated squares
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.28f * p)
+                        ),
+                        center = center,
+                        radius = cellSize * 3.8f
+                    ),
+                    size = size
+                )
+
+                // Crisp frame highlighting the mated king square
+                drawRect(
+                    color = Color(0xFFEF4444).copy(alpha = 0.90f),
+                    topLeft = Offset(vc * cellSize + 2f, vr * cellSize + 2f),
+                    size = Size(cellSize - 4f, cellSize - 4f),
+                    style = Stroke(width = 4f)
+                )
+
+                // Gentle breathing lock-on ring around mated king
+                drawCircle(
+                    color = Color(0xFFEF4444).copy(alpha = 0.55f * p),
+                    radius = cellSize * 0.46f * matePulse,
+                    center = center,
+                    style = Stroke(width = 3f)
+                )
+
+                // Expanding shockwave rings
+                if (p < 0.99f) {
+                    val ringFade = (1f - p).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = Color(0xFFEF4444).copy(alpha = 0.85f * ringFade),
+                        radius = cellSize * (0.45f + 3.4f * p),
+                        center = center,
+                        style = Stroke(width = cellSize * 0.09f * ringFade)
+                    )
+                    val p2 = ((p - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                    if (p2 > 0f) {
+                        val fade2 = (1f - p2).coerceIn(0f, 1f)
+                        drawCircle(
+                            color = Color(0xFFFBBF24).copy(alpha = 0.80f * fade2),
+                            radius = cellSize * (0.35f + 2.8f * p2),
+                            center = center,
+                            style = Stroke(width = cellSize * 0.055f * fade2)
+                        )
+                    }
+
+                    // 12 crisp minimalist diamond/ray burst particles
+                    val particleCount = 12
+                    for (i in 0 until particleCount) {
+                        val angle = (2.0 * PI * i / particleCount).toFloat()
+                        val speed = if (i % 2 == 0) 2.5f else 1.85f
+                        val dist = cellSize * (0.35f + speed * p)
+                        val px = center.x + cos(angle) * dist
+                        val py = center.y + sin(angle) * dist
+                        val sparkColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFEF4444)
+                        val tailDist = (dist - cellSize * 0.24f * (1f - p * 0.5f)).coerceAtLeast(cellSize * 0.2f)
+                        drawLine(
+                            color = sparkColor.copy(alpha = ringFade),
+                            start = Offset(
+                                center.x + cos(angle) * tailDist,
+                                center.y + sin(angle) * tailDist
+                            ),
+                            end = Offset(px, py),
+                            strokeWidth = (if (i % 2 == 0) 5f else 3.5f) * (0.4f + 0.6f * ringFade),
+                            cap = StrokeCap.Round
+                        )
+                        if (i % 2 == 0) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.9f * ringFade),
+                                radius = cellSize * 0.05f * ringFade,
+                                center = Offset(px, py)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

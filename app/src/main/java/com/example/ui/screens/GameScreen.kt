@@ -2,6 +2,10 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,12 +63,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.example.chess.BoardTheme
+import com.example.chess.GameStatus
+import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.PiecePreset
@@ -77,6 +86,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.HorizontalEvalBar
 import com.example.ui.components.LiquidAuroraBackground
 import com.example.ui.components.PieceCustomizerContent
+import com.example.ui.components.drawChessPiece
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.PgnExporter
@@ -287,8 +297,9 @@ fun GameScreen(
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, glass.borderBottom, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -303,10 +314,10 @@ fun GameScreen(
                     }
                 }
 
-                // Bottom Glass Action Toolbar
+                // Bottom Action Toolbar
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(14.dp),
                     contentPadding = 6.dp
                 ) {
                     Row(
@@ -337,43 +348,95 @@ fun GameScreen(
         }
     }
 
-    // Promotion Picker Dialog
+    // Minimalist Custom-Piece Promotion Picker
     if (game.pendingPromotion != null) {
-        AlertDialog(
-            onDismissRequest = onDismissPromotion,
-            title = { Text("Promote Pawn") },
-            text = {
+        val promotingColor = game.board.sideToMove
+        val promoScale = remember { Animatable(0.88f) }
+        LaunchedEffect(game.pendingPromotion) {
+            promoScale.snapTo(0.88f)
+            promoScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMedium)
+            )
+        }
+        Dialog(onDismissRequest = onDismissPromotion) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scale(promoScale.value)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    GlassBadge(text = "PROMOTION", color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        text = "Select Piece",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        PieceType.QUEEN to "Q",
-                        PieceType.ROOK to "R",
-                        PieceType.BISHOP to "B",
-                        PieceType.KNIGHT to "N"
+                        PieceType.QUEEN to "Queen",
+                        PieceType.ROOK to "Rook",
+                        PieceType.BISHOP to "Bishop",
+                        PieceType.KNIGHT to "Knight"
                     ).forEach { (type, label) ->
-                        Box(
+                        val isPrimary = type == PieceType.QUEEN
+                        Column(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable { onSelectPromotion(type) },
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isPrimary) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (isPrimary) 1.5.dp else 1.dp,
+                                    color = if (isPrimary) MaterialTheme.colorScheme.primary else glass.borderBottom,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onSelectPromotion(type) }
+                                .padding(vertical = 12.dp)
+                                .testTag("promote_${label.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Canvas(modifier = Modifier.size(48.dp)) {
+                                drawChessPiece(
+                                    piece = Piece(type, promotingColor),
+                                    s = size.minDimension,
+                                    customization = pieceCustomization
+                                )
+                            }
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = onDismissPromotion) { Text("Cancel") }
+
+                TextButton(
+                    onClick = onDismissPromotion,
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("Cancel", color = glass.subtleText)
+                }
             }
-        )
+        }
     }
 
     // Resign confirmation
@@ -425,22 +488,70 @@ fun GameScreen(
         }
     }
 
-    // Game Over Result Dialog
+    // Minimalist Game Over / Checkmate Result Card
     if (game.gameOverTitle != null) {
-        AlertDialog(
-            onDismissRequest = onBack,
-            title = {
-                Column {
-                    Text(game.gameOverTitle, style = MaterialTheme.typography.headlineLarge)
-                    Text(
-                        text = game.gameOverReason ?: "Completed",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = glass.subtleText
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val status = remember(game.board) { game.board.evaluateStatus() }
+        val isCheckmateEnd = status == GameStatus.CHECKMATE_WHITE_WINS ||
+            status == GameStatus.CHECKMATE_BLACK_WINS ||
+            game.gameOverReason?.contains("Checkmate", ignoreCase = true) == true
+        val accentColor = when {
+            game.gameOverTitle.contains("Victory", ignoreCase = true) ||
+                game.gameOverTitle.contains("Wins", ignoreCase = true) -> MaterialTheme.colorScheme.primary
+            game.gameOverTitle.contains("Defeat", ignoreCase = true) -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.secondary
+        }
+        val winnerColor = when (status) {
+            GameStatus.CHECKMATE_WHITE_WINS -> PieceColor.WHITE
+            GameStatus.CHECKMATE_BLACK_WINS -> PieceColor.BLACK
+            else -> game.playerColor
+        }
+        Dialog(onDismissRequest = onBack) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(16.dp))
+            ) {
+                // Crisp top accent bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(accentColor)
+                )
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (isCheckmateEnd) {
+                        GlassBadge(text = "CHECKMATE", color = accentColor)
+                        Canvas(modifier = Modifier.size(56.dp)) {
+                            drawChessPiece(
+                                piece = Piece(PieceType.KING, winnerColor),
+                                s = size.minDimension,
+                                customization = pieceCustomization
+                            )
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = game.gameOverTitle,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = game.gameOverReason ?: "Completed",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.subtleText
+                        )
+                    }
+
                     if (game.mode != ActiveGameMode.PASS_AND_PLAY) {
                         val deltaStr = if (game.lastRatingDelta >= 0) "+${game.lastRatingDelta}" else "${game.lastRatingDelta}"
                         GlassBadge(
@@ -448,6 +559,7 @@ fun GameScreen(
                             color = if (game.lastRatingDelta >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                         )
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = {
@@ -455,7 +567,8 @@ fun GameScreen(
                                 PgnExporter.copyToClipboard(context, "Monarch PGN", pgn)
                                 onNotify("PGN copied to clipboard.")
                             },
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Text("Copy PGN")
                         }
@@ -464,27 +577,37 @@ fun GameScreen(
                                 val pgn = game.buildPgn(playerName)
                                 PgnExporter.sharePgn(context, "Monarch Game PGN", pgn)
                             },
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Text("Export")
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(onClick = onAnalyze) {
-                    Text("Analyze Game")
-                }
-            },
-            dismissButton = {
-                Row {
-                    if (game.mode != ActiveGameMode.ONLINE) {
-                        TextButton(onClick = onRematch) { Text("Rematch") }
+
+                    Button(
+                        onClick = onAnalyze,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("Analyze Game")
                     }
-                    TextButton(onClick = onBack) { Text("Done") }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        if (game.mode != ActiveGameMode.ONLINE) {
+                            TextButton(onClick = onRematch, modifier = Modifier.height(48.dp)) {
+                                Text("Rematch")
+                            }
+                        }
+                        TextButton(onClick = onBack, modifier = Modifier.height(48.dp)) {
+                            Text("Done", color = glass.subtleText)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -502,12 +625,12 @@ private fun PlayerClockHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else glass.panelBottom)
             .border(
                 width = 1.dp,
                 color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else glass.borderBottom,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

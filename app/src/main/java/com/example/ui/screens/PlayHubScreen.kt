@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,11 +56,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.chess.AiDifficulty
 import com.example.chess.ChessBot
 import com.example.chess.FamousBots
+import com.example.chess.Piece
 import com.example.chess.PieceColor
+import com.example.chess.PieceCustomization
+import com.example.chess.PieceType
 import com.example.chess.TimeControl
 import com.example.data.OnlineMatch
 import com.example.data.UiState
@@ -66,6 +72,7 @@ import com.example.data.UserProfile
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPillButton
+import com.example.ui.components.drawChessPiece
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 
@@ -75,8 +82,9 @@ fun PlayHubScreen(
     currentUserId: String,
     myMatchesState: UiState<List<OnlineMatch>>,
     openLobbyState: UiState<List<OnlineMatch>>,
+    pieceCustomization: PieceCustomization = PieceCustomization(),
     onPlayAi: (AiDifficulty, ChessBot?, PieceColor, TimeControl) -> Unit,
-    onPlayPassAndPlay: (TimeControl) -> Unit,
+    onPlayPassAndPlay: (TimeControl, PieceColor) -> Unit,
     onCreateOnline: (TimeControl, Boolean) -> Unit,
     onJoinOnline: (String) -> Unit,
     onOpenOnlineMatch: (String) -> Unit,
@@ -88,6 +96,9 @@ fun PlayHubScreen(
     var selectedColor by remember { mutableStateOf(PieceColor.WHITE) }
     var selectedTime by remember { mutableStateOf(TimeControl.BLITZ_5_0) }
     var roomCodeInput by remember { mutableStateOf("") }
+    var showPassAndPlayDialog by remember { mutableStateOf(false) }
+    var passAndPlayColor by remember { mutableStateOf(PieceColor.WHITE) }
+    var passAndPlayTime by remember { mutableStateOf(TimeControl.BLITZ_5_0) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -114,7 +125,7 @@ fun PlayHubScreen(
                     )
                 }
                 GlassCard(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = 0.dp,
                     modifier = Modifier
                 ) {
@@ -189,7 +200,7 @@ fun PlayHubScreen(
                     )
                     Button(
                         onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -225,7 +236,10 @@ fun PlayHubScreen(
                     }
                 }
                 GlassCard(
-                    onClick = { onPlayPassAndPlay(selectedTime) },
+                    onClick = {
+                        passAndPlayTime = selectedTime
+                        showPassAndPlayDialog = true
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("pass_and_play_button")
@@ -320,7 +334,7 @@ fun PlayHubScreen(
 
                     Button(
                         onClick = { onPlayAi(selectedDifficulty, null, selectedColor, selectedTime) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -352,7 +366,7 @@ fun PlayHubScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { onCreateOnline(selectedTime, true) },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -364,7 +378,7 @@ fun PlayHubScreen(
                         }
                         OutlinedButton(
                             onClick = { onCreateOnline(selectedTime, false) },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -444,6 +458,122 @@ fun PlayHubScreen(
                                 onClick = { onJoinOnline(room.roomCode) }
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPassAndPlayDialog) {
+        Dialog(onDismissRequest = { showPassAndPlayDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, glass.borderTop, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    GlassBadge(text = "PASS & PLAY", color = MaterialTheme.colorScheme.tertiary)
+                    Text(
+                        text = "Choose Your Side",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Player 1 plays first on the bottom of the board.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.subtleText
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    listOf(
+                        PieceColor.WHITE to "White",
+                        PieceColor.BLACK to "Black"
+                    ).forEach { (color, label) ->
+                        val selected = passAndPlayColor == color
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else glass.borderBottom,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { passAndPlayColor = color }
+                                .padding(vertical = 14.dp)
+                                .testTag("pass_play_color_${label.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Canvas(modifier = Modifier.size(48.dp)) {
+                                drawChessPiece(
+                                    piece = Piece(PieceType.KING, color),
+                                    s = size.minDimension,
+                                    customization = pieceCustomization
+                                )
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Time Control",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = glass.subtleText
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(TimeControl.entries) { tc ->
+                            GlassPillButton(
+                                text = tc.label,
+                                selected = passAndPlayTime == tc,
+                                accentColor = MaterialTheme.colorScheme.secondary,
+                                onClick = { passAndPlayTime = tc }
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { showPassAndPlayDialog = false },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            showPassAndPlayDialog = false
+                            onPlayPassAndPlay(passAndPlayTime, passAndPlayColor)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("start_pass_and_play_button")
+                    ) {
+                        Text("Start Match")
                     }
                 }
             }

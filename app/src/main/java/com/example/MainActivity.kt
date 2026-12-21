@@ -343,6 +343,7 @@ private fun AuthenticatedMonarchApp(
                                                 currentUserId = currentUserId,
                                                 myMatchesState = myMatchesState,
                                                 openLobbyState = openLobbyState,
+                                                pieceCustomization = pieceCustomization,
                                                 onPlayAi = viewModel::startAiGame,
                                                 onPlayPassAndPlay = viewModel::startPassAndPlay,
                                                 onCreateOnline = viewModel::createOnlineGame,

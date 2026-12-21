@@ -254,12 +254,12 @@ fun AuthScreen(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.img_app_icon_1797831826553),
+                                painter = painterResource(id = R.drawable.monarch_minimal_icon_1797839966780),
                                 contentDescription = "Monarch Chess emblem",
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
                                 contentScale = ContentScale.Crop
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -270,7 +270,7 @@ fun AuthScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        GlassBadge(text = "LIQUID GLASS CHESS STUDIO", color = MaterialTheme.colorScheme.secondary)
+                        GlassBadge(text = "MINIMALIST CHESS", color = MaterialTheme.colorScheme.secondary)
 
                         Spacer(modifier = Modifier.height(22.dp))
 
@@ -278,12 +278,12 @@ fun AuthScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(210.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_hero_chess_1797831827497),
-                                contentDescription = "Glass chess king and queen on obsidian marble board",
+                                contentDescription = "Minimalist chess king and queen on obsidian board",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
@@ -292,7 +292,7 @@ fun AuthScreen(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, Color(0xCC070B14))
+                                            colors = listOf(Color.Transparent, Color(0xDD000000))
                                         )
                                     )
                             )
@@ -307,7 +307,7 @@ fun AuthScreen(
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "Grandmaster bots, live multiplayer, daily puzzles & AI coaching.",
+                                    text = "Grandmaster bots, live multiplayer, daily puzzles & coaching.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.80f)
                                 )
@@ -316,7 +316,7 @@ fun AuthScreen(
                     }
                 }
 
-                // Feature highlights in frosted glass
+                // Feature highlights
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FeatureRow(Icons.Outlined.Groups, "Online Multiplayer & Famous Bots", "Real-time rooms from Beginner to Grandmaster.")

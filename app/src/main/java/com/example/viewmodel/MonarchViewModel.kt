@@ -466,20 +466,23 @@ class MonarchViewModel(
         }
     }
 
-    fun startPassAndPlay(timeControl: TimeControl = TimeControl.BLITZ_5_0) {
+    fun startPassAndPlay(
+        timeControl: TimeControl = TimeControl.BLITZ_5_0,
+        player1Color: PieceColor = PieceColor.WHITE
+    ) {
         stopActiveGameJobs()
         val freshBoard = ChessBoard.fromFen(ChessBoard.STARTING_FEN)
         _activeGame.value = ActiveGameState(
             mode = ActiveGameMode.PASS_AND_PLAY,
             board = freshBoard,
             status = GameStatus.IN_PROGRESS,
-            playerColor = PieceColor.WHITE,
+            playerColor = player1Color,
             opponentName = "Player 2",
             opponentRating = currentProfile().rating.toInt(),
             timeControl = timeControl,
             whiteClockMs = timeControl.initialMs,
             blackClockMs = timeControl.initialMs,
-            flipped = false
+            flipped = player1Color == PieceColor.BLACK
         )
         startClockLoop()
     }
@@ -964,7 +967,7 @@ class MonarchViewModel(
         val g = _activeGame.value ?: return
         if (g.mode == ActiveGameMode.ONLINE) return
         if (g.mode == ActiveGameMode.PASS_AND_PLAY) {
-            startPassAndPlay(g.timeControl)
+            startPassAndPlay(g.timeControl, g.playerColor)
         } else {
             startAiGame(g.difficulty, g.bot, g.playerColor, g.timeControl)
         }
