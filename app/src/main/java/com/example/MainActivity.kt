@@ -476,9 +476,18 @@ private fun AuthenticatedMonarchApp(
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = if (activeGame == null) 76.dp else 16.dp, start = 16.dp, end = 16.dp)
+                    .align(if (showCameraScanner) Alignment.TopCenter else Alignment.BottomCenter)
+                    .then(
+                        if (showCameraScanner) {
+                            Modifier
+                                .statusBarsPadding()
+                                .padding(top = 64.dp, start = 16.dp, end = 16.dp)
+                        } else {
+                            Modifier
+                                .navigationBarsPadding()
+                                .padding(bottom = if (activeGame == null) 76.dp else 16.dp, start = 16.dp, end = 16.dp)
+                        }
+                    )
             )
         }
     }

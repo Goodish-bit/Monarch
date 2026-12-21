@@ -69,6 +69,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.chess.BoardTheme
@@ -130,6 +132,7 @@ fun CameraScannerScreen(
     var whiteAtBottom by remember { mutableStateOf(true) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var torchEnabled by remember { mutableStateOf(false) }
+    var showSetupDialog by remember { mutableStateOf(false) }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -259,7 +262,7 @@ fun CameraScannerScreen(
                         onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                         onCapture = {
                             if (offlineMode) {
-                                onNotify("Board scanning requires google-services.json (Firebase AI Logic).")
+                                showSetupDialog = true
                                 return@CameraIdleContent
                             }
                             captureBitmapFromCamera(
@@ -275,13 +278,14 @@ fun CameraScannerScreen(
                         },
                         onPickFromGallery = {
                             if (offlineMode) {
-                                onNotify("Board scanning requires google-services.json (Firebase AI Logic).")
+                                showSetupDialog = true
                                 return@CameraIdleContent
                             }
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
-                        }
+                        },
+                        onOpenSetupGuide = { showSetupDialog = true }
                     )
                 }
 
@@ -335,6 +339,16 @@ fun CameraScannerScreen(
                 }
             }
         }
+
+        if (showSetupDialog) {
+            OfflineScannerSetupDialog(
+                onCopySecretName = {
+                    PgnExporter.copyToClipboard(context, "Secret Name", "GOOGLE_SERVICES_JSON")
+                    onNotify("Copied GOOGLE_SERVICES_JSON")
+                },
+                onDismiss = { showSetupDialog = false }
+            )
+        }
     }
 }
 
@@ -350,7 +364,8 @@ private fun CameraIdleContent(
     onOrientationToggle: () -> Unit,
     onRequestPermission: () -> Unit,
     onCapture: () -> Unit,
-    onPickFromGallery: () -> Unit
+    onPickFromGallery: () -> Unit,
+    onOpenSetupGuide: () -> Unit
 ) {
     val glass = LocalGlassTokens.current
     Column(
@@ -361,29 +376,57 @@ private fun CameraIdleContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (offlineMode) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
-                    .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .background(Color(0xFF16161B))
+                    .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenSetupGuide)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Offline build: add google-services.json via GOOGLE_SERVICES_JSON secret to enable AI board scanning.",
+                    text = "Offline APK · Firebase setup needed",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "How to fix",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White
                 )
             }
+            Spacer(modifier = Modifier.height(6.dp))
         }
 
-        // Square viewfinder with minimalist 8x8 alignment grid
-        Box(
+        // Square viewfinder with unobstructed orientation label above the board
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentAlignment = Alignment.Center
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (hasCameraPermission) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF16161B))
+                        .border(1.dp, Color(0xFF26262E), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (whiteAtBottom) "Align 8×8 grid · White at bottom" else "Align 8×8 grid · Black at bottom",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = glass.subtleText
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -400,20 +443,6 @@ private fun CameraIdleContent(
                         modifier = Modifier.fillMaxSize()
                     )
                     BoardAlignmentGridOverlay(modifier = Modifier.fillMaxSize())
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 12.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xBB000000))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = if (whiteAtBottom) "Align board · White at bottom" else "Align board · Black at bottom",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
                 } else {
                     Column(
                         modifier = Modifier.padding(24.dp),
@@ -1004,3 +1033,79 @@ private fun decodeUriToBitmap(context: Context, uri: Uri): Bitmap? {
         Log.e(TAG, "Failed to decode gallery URI", e)
     }.getOrNull()
 }
+
+@Composable
+private fun OfflineScannerSetupDialog(
+    onCopySecretName: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val glass = LocalGlassTokens.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF0E0E11))
+                .border(1.dp, Color(0xFF26262E), RoundedCornerShape(16.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            GlassBadge(text = "SETUP REQUIRED", color = MaterialTheme.colorScheme.secondary)
+            Text(
+                text = "Enable AI Board Scanner",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White
+            )
+            Text(
+                text = "This APK was built on GitHub without google-services.json, so Firebase AI Logic is disabled.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = glass.subtleText
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF16161B))
+                    .border(1.dp, Color(0xFF26262E), RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "1. Export your project from AI Studio (or download google-services.json from Firebase Console).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White
+                )
+                Text(
+                    text = "2. On GitHub → Settings → Secrets and variables → Actions → New repository secret.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White
+                )
+                Text(
+                    text = "3. Name it GOOGLE_SERVICES_JSON, paste the JSON contents, and re-run Build Android APK.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onCopySecretName,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text("Copy Name", maxLines = 1)
+                }
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text("Got it", maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
