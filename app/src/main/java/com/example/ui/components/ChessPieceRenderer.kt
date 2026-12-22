@@ -33,6 +33,8 @@ fun DrawScope.drawChessPiece(
         PieceStyle.CLASSIC_INK -> drawClassicInkPiece(piece, s, tint)
         PieceStyle.ROYAL_NEO -> drawRoyalNeoPiece(piece, s, tint)
         PieceStyle.MINIMAL_FLAT -> drawMinimalFlatPiece(piece, s, tint)
+        PieceStyle.WITTY_ALIEN -> drawWittyAlienPiece(piece, s, tint)
+        else -> drawExtendedChessPiece(piece, s, customization.style, tint)
     }
 }
 

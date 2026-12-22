@@ -7,7 +7,13 @@ enum class SoundPack(val displayName: String, val subtitle: String) {
     WOOD("Wood", "Classic tournament clack"),
     MARBLE("Marble", "Crisp heavy stone tap"),
     ARCADE("Arcade", "Retro 8-bit bleeps"),
-    SCI_FI("Sci-Fi", "Soft synth pulse");
+    SCI_FI("Sci-Fi", "Soft synth pulse"),
+    COSMIC_ALIEN("Cosmic Alien", "Wobbly Martian blips & saucers"),
+    CRYSTAL_CHIME("Crystal", "Glass bell harmonics"),
+    MECHANICAL_SWITCH("Mech Keys", "Tactile clicky switches"),
+    BAMBOO_ZEN("Bamboo Zen", "Hollow temple knock"),
+    ORCHESTRAL_BRASS("Orchestral", "Deep timpani & pizzicato"),
+    LOFI_VINYL("Lo-Fi", "Warm muted analog thump");
 
     companion object {
         fun fromNameSafe(name: String): SoundPack =
@@ -32,11 +38,30 @@ enum class BoardTexture(val displayName: String) {
     NONE("Flat"),
     WOOD_GRAIN("Wood"),
     MARBLE("Marble"),
-    CYBER_GRID("Cyber");
+    CYBER_GRID("Cyber"),
+    BRUSHED_STEEL("Steel"),
+    CARBON_FIBER("Carbon"),
+    LINEN_WEAVE("Linen"),
+    SLATE_STONE("Slate"),
+    TERRAZZO("Terrazzo"),
+    GALAXY_DUST("Galaxy"),
+    PARCHMENT("Parchment");
 
     companion object {
         fun fromNameSafe(name: String): BoardTexture =
             entries.firstOrNull { it.name == name } ?: NONE
+    }
+}
+
+enum class BoardFrameStyle(val displayName: String) {
+    NONE("Borderless"),
+    SUBTLE("Minimal"),
+    TOURNAMENT("Classic Frame"),
+    NEON_EDGE("Neon Edge");
+
+    companion object {
+        fun fromNameSafe(name: String): BoardFrameStyle =
+            entries.firstOrNull { it.name == name } ?: SUBTLE
     }
 }
 
@@ -93,7 +118,18 @@ data class BoardVisualSettings(
     val dragToMove: Boolean = true,
     val blindfoldMode: Boolean = false,
     val threatVision: Boolean = false,
-    val voiceCallouts: Boolean = false
+    val voiceCallouts: Boolean = false,
+    val autoQueen: Boolean = true,
+    val confirmMove: Boolean = false,
+    val berserkDefault: Boolean = false,
+    val autoFlipPassPlay: Boolean = false,
+    val zenModeDefault: Boolean = false,
+    val showMaterialDiffOnly: Boolean = true,
+    val showAttackHeatmap: Boolean = false,
+    val boardCornerRadiusDp: Int = 10,
+    val boardFrameStyle: BoardFrameStyle = BoardFrameStyle.SUBTLE,
+    val pieceScalePct: Int = 100,
+    val animSpeedPct: Int = 100
 )
 
 data class MonarchAchievement(
@@ -277,7 +313,7 @@ object VariantHelper {
     val KOTH_CENTER = setOf(Square(3, 3), Square(3, 4), Square(4, 3), Square(4, 4))
 
     fun startingBoardFor(variant: ChessVariant, odds: OddsMode, playerColor: PieceColor): ChessBoard {
-        var fen = if (variant == ChessVariant.CHESS960) generateChess960Fen() else ChessBoard.STARTING_FEN
+        val fen = if (variant == ChessVariant.CHESS960) generateChess960Fen() else ChessBoard.STARTING_FEN
         var board = ChessBoard.fromFen(fen)
         if (odds != OddsMode.STANDARD) {
             val row = if (playerColor == PieceColor.WHITE) 7 else 0
@@ -313,7 +349,14 @@ object VariantHelper {
         slots[empty1[2]] = 'r'
         val blackBack = slots.joinToString("")
         val whiteBack = blackBack.uppercase()
-        return "$blackBack/pppppppp/8/8/8/8/PPPPPPPP/$whiteBack w KQkq - 0 1"
+        // Only grant classical castling rights if king sits on e-file and rooks sit on a/h
+        val castling = buildString {
+            if (slots[4] == 'k' && slots[7] == 'r') append('K')
+            if (slots[4] == 'k' && slots[0] == 'r') append('Q')
+            if (slots[4] == 'k' && slots[7] == 'r') append('k')
+            if (slots[4] == 'k' && slots[0] == 'r') append('q')
+        }.ifEmpty { "-" }
+        return "$blackBack/pppppppp/8/8/8/8/PPPPPPPP/$whiteBack w $castling - 0 1"
     }
 
     /**
@@ -371,5 +414,14 @@ private fun ChessBoard.withPieceRemoved(square: Square): ChessBoard {
         sb.toString()
     }
     fenParts[0] = newRanks
+    // Strip castling flags if a corner rook or king was removed
+    val castling = buildString {
+        val current = fenParts.getOrNull(2) ?: "-"
+        if ('K' in current && expanded[7][4] == 'K' && expanded[7][7] == 'R') append('K')
+        if ('Q' in current && expanded[7][4] == 'K' && expanded[7][0] == 'R') append('Q')
+        if ('k' in current && expanded[0][4] == 'k' && expanded[0][7] == 'r') append('k')
+        if ('q' in current && expanded[0][4] == 'k' && expanded[0][0] == 'r') append('q')
+    }.ifEmpty { "-" }
+    if (fenParts.size > 2) fenParts[2] = castling
     return ChessBoard.fromFen(fenParts.joinToString(" "))
 }

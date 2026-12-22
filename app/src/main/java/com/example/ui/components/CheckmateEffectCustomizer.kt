@@ -48,7 +48,7 @@ import androidx.compose.material.icons.outlined.Water
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.Speed
-import com.example.chess.AmbientLoop
+import com.example.chess.BoardFrameStyle
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -123,10 +123,8 @@ fun CheckmateEffectCustomizerContent(
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     showExtendedControls: Boolean = false,
-    ambientLoop: AmbientLoop = AmbientLoop.OFF,
     moveTrailsEnabled: Boolean = true,
     pieceGlowAuras: Boolean = true,
-    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
     onToggleMoveTrails: (Boolean) -> Unit = {},
     onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
@@ -537,19 +535,104 @@ fun CheckmateEffectCustomizerContent(
                         label = { Text("Piece Glows") }
                     )
                 }
+                item {
+                    FilterChip(
+                        selected = visualSettings.autoQueen,
+                        onClick = { onUpdateVisualSettings { it.copy(autoQueen = !it.autoQueen) } },
+                        label = { Text("Auto-Queen") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.confirmMove,
+                        onClick = { onUpdateVisualSettings { it.copy(confirmMove = !it.confirmMove) } },
+                        label = { Text("Confirm Move") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.showAttackHeatmap,
+                        onClick = { onUpdateVisualSettings { it.copy(showAttackHeatmap = !it.showAttackHeatmap) } },
+                        label = { Text("Attack Heatmap") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.autoFlipPassPlay,
+                        onClick = { onUpdateVisualSettings { it.copy(autoFlipPassPlay = !it.autoFlipPassPlay) } },
+                        label = { Text("Auto-Flip P&P") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.showMaterialDiffOnly,
+                        onClick = { onUpdateVisualSettings { it.copy(showMaterialDiffOnly = !it.showMaterialDiffOnly) } },
+                        label = { Text("Net Material") }
+                    )
+                }
             }
 
             Text(
-                text = "AMBIENT LOOP",
+                text = "BOARD FRAME & MOTION",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = tokens.subtleText
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(AmbientLoop.entries) { loop ->
+                items(BoardFrameStyle.entries) { frame ->
                     FilterChip(
-                        selected = loop == ambientLoop,
-                        onClick = { onSelectAmbientLoop(loop) },
-                        label = { Text(loop.displayName) }
+                        selected = visualSettings.boardFrameStyle == frame,
+                        onClick = { onUpdateVisualSettings { it.copy(boardFrameStyle = frame) } },
+                        label = { Text(frame.displayName) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.boardCornerRadiusDp == 16,
+                        onClick = {
+                            val next = when (visualSettings.boardCornerRadiusDp) {
+                                0 -> 10
+                                10 -> 16
+                                else -> 0
+                            }
+                            onUpdateVisualSettings { it.copy(boardCornerRadiusDp = next) }
+                        },
+                        label = { Text("Radius ${visualSettings.boardCornerRadiusDp}dp") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.pieceScalePct != 100,
+                        onClick = {
+                            val next = when (visualSettings.pieceScalePct) {
+                                85 -> 100
+                                100 -> 108
+                                else -> 85
+                            }
+                            onUpdateVisualSettings { it.copy(pieceScalePct = next) }
+                        },
+                        label = { Text("Pieces ${visualSettings.pieceScalePct}%") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = visualSettings.animSpeedPct != 100,
+                        onClick = {
+                            val next = when (visualSettings.animSpeedPct) {
+                                65 -> 100
+                                100 -> 140
+                                else -> 65
+                            }
+                            onUpdateVisualSettings { it.copy(animSpeedPct = next) }
+                        },
+                        label = {
+                            Text(
+                                when {
+                                    visualSettings.animSpeedPct < 90 -> "Speed Fast"
+                                    visualSettings.animSpeedPct > 110 -> "Speed Smooth"
+                                    else -> "Speed Normal"
+                                }
+                            )
+                        }
                     )
                 }
             }
@@ -574,10 +657,8 @@ fun CheckmateEffectCustomizerCard(
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
-    ambientLoop: AmbientLoop = AmbientLoop.OFF,
     moveTrailsEnabled: Boolean = true,
     pieceGlowAuras: Boolean = true,
-    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
     onToggleMoveTrails: (Boolean) -> Unit = {},
     onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
@@ -595,7 +676,7 @@ fun CheckmateEffectCustomizerCard(
                 Column {
                     Text("Board FX & Sound Studio", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "16 finishers · 4 sound packs · ambient loops",
+                        text = "16 cutscenes · 10 sound packs · 11 board textures",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )
@@ -618,10 +699,8 @@ fun CheckmateEffectCustomizerCard(
                 onSelectBoardTexture = onSelectBoardTexture,
                 onUpdateVisualSettings = onUpdateVisualSettings,
                 showExtendedControls = true,
-                ambientLoop = ambientLoop,
                 moveTrailsEnabled = moveTrailsEnabled,
                 pieceGlowAuras = pieceGlowAuras,
-                onSelectAmbientLoop = onSelectAmbientLoop,
                 onToggleMoveTrails = onToggleMoveTrails,
                 onTogglePieceGlows = onTogglePieceGlows,
                 onPreviewSound = onPreviewSound

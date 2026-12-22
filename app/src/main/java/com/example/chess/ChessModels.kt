@@ -204,10 +204,20 @@ enum class BoardTheme(
 }
 
 enum class PieceStyle(val displayName: String, val subtitle: String) {
-    GOLDEN_MODERN("Golden Modern", "Layered plinths & sculpted shading"),
     CLASSIC_INK("Classic Ink", "Bold tournament line-art & cutouts"),
+    GOLDEN_MODERN("Golden Modern", "Layered plinths & sculpted shading"),
     ROYAL_NEO("Royal Neo", "Balanced modern tournament set"),
-    MINIMAL_FLAT("Minimal Flat", "Crisp high-contrast geometric");
+    MINIMAL_FLAT("Minimal Flat", "Crisp high-contrast geometric"),
+    WITTY_ALIEN("Witty Alien", "Goofy saucer rooks & 3-eyed kings"),
+    NEON_CYBER("Neon Cyber", "Wireframe vector edges & glowing cores"),
+    CRYSTAL_PRISM("Crystal Prism", "Sharp faceted gem silhouettes"),
+    PIXEL_RETRO("Pixel 8-Bit", "Blocky retro arcade sprites"),
+    ORIGAMI_FOLD("Origami Fold", "Crisp folded paper facets"),
+    BAUHAUS_GEO("Bauhaus Geo", "Pure primary minimalist geometry"),
+    GOTHIC_SPIRE("Gothic Spire", "Tall pointed cathedral arches"),
+    SAMURAI_SHOGUN("Samurai Shogun", "Kabuto crests & katana profiles"),
+    BOTANICAL_FLORA("Botanical", "Organic leaf & petal curves"),
+    STEAMPUNK_BRASS("Steampunk", "Rivets, cogs & Victorian iron");
 
     companion object {
         fun fromNameSafe(name: String): PieceStyle =
@@ -256,8 +266,12 @@ enum class PiecePreset(
     val darkTint: PieceTint
 ) {
     INK_TOURNAMENT("Classic Ink", PieceStyle.CLASSIC_INK, PieceTint.PURE_WHITE, PieceTint.SLATE_INK),
+    MARS_INVASION("Witty Aliens", PieceStyle.WITTY_ALIEN, PieceTint.EMERALD, PieceTint.ROSE),
     GOLDEN_ROYAL("Amber Gold", PieceStyle.GOLDEN_MODERN, PieceTint.AMBER_GOLD, PieceTint.SLATE_INK),
-    GOLD_AND_IVORY("Gold & Ivory", PieceStyle.GOLDEN_MODERN, PieceTint.IVORY, PieceTint.AMBER_GOLD),
+    CYBER_NEON("Cyber Neon", PieceStyle.NEON_CYBER, PieceTint.TEAL, PieceTint.ROSE),
+    CRYSTAL_ICE("Crystal Ice", PieceStyle.CRYSTAL_PRISM, PieceTint.PURE_WHITE, PieceTint.SAPPHIRE),
+    PIXEL_ARCADE("8-Bit Arcade", PieceStyle.PIXEL_RETRO, PieceTint.IVORY, PieceTint.CARBON),
+    SAMURAI_GOLD("Shogun Gold", PieceStyle.SAMURAI_SHOGUN, PieceTint.AMBER_GOLD, PieceTint.CRIMSON),
     NEO_CONTRAST("Royal Neo", PieceStyle.ROYAL_NEO, PieceTint.IVORY, PieceTint.CARBON),
     EMERALD_OLED("Emerald", PieceStyle.CLASSIC_INK, PieceTint.PURE_WHITE, PieceTint.EMERALD),
     CRIMSON_DUO("Crimson", PieceStyle.MINIMAL_FLAT, PieceTint.IVORY, PieceTint.CRIMSON)
@@ -465,12 +479,12 @@ enum class AiDifficulty(
     val randomnessCentipawns: Int,
     val subtitle: String
 ) {
-    BEGINNER("Beginner", 450, 1, 0.55, 320, "Friendly & forgiving"),
-    CLUB("Club", 950, 1, 0.28, 160, "Solid basics"),
-    INTERMEDIATE("Intermediate", 1350, 2, 0.14, 90, "Spots simple tactics"),
-    ADVANCED("Advanced", 1750, 2, 0.05, 45, "Sharp positional play"),
-    MASTER("Master", 2200, 3, 0.01, 15, "Deep tactical vision"),
-    GRANDMASTER("Grandmaster", 2650, 3, 0.0, 0, "Relentless precision")
+    BEGINNER("Beginner", 600, 1, 0.22, 160, "Friendly & instructive"),
+    CLUB("Club", 1100, 2, 0.08, 85, "Solid opening & tactics"),
+    INTERMEDIATE("Intermediate", 1500, 2, 0.02, 40, "Spots forks & pins"),
+    ADVANCED("Advanced", 1900, 3, 0.0, 18, "Sharp positional play"),
+    MASTER("Master", 2300, 3, 0.0, 5, "Deep tactical vision"),
+    GRANDMASTER("Grandmaster", 2720, 4, 0.0, 0, "Relentless precision")
 }
 
 enum class BotStyle(val label: String, val aggressionWeight: Float, val mobilityWeight: Float) {

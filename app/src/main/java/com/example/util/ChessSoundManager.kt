@@ -76,6 +76,29 @@ class ChessSoundManager {
             SoundPack.SCI_FI -> listOf(
                 Tone(320.0, 45, 0.24, 540.0, fmRate = 18.0, fmDepth = 20.0)
             )
+            SoundPack.COSMIC_ALIEN -> listOf(
+                Tone(390.0, 36, 0.24, 690.0, fmRate = 28.0, fmDepth = 55.0),
+                Tone(690.0, 28, 0.18, 420.0, fmRate = 22.0, fmDepth = 35.0)
+            )
+            SoundPack.CRYSTAL_CHIME -> listOf(
+                Tone(1318.5, 42, 0.22, 1340.0),
+                Tone(1760.0, 56, 0.16, 1740.0)
+            )
+            SoundPack.MECHANICAL_SWITCH -> listOf(
+                Tone(980.0, 14, 0.32, 420.0, noiseMix = 0.55),
+                Tone(240.0, 22, 0.28, 120.0, noiseMix = 0.35)
+            )
+            SoundPack.BAMBOO_ZEN -> listOf(
+                Tone(310.0, 34, 0.34, 240.0, noiseMix = 0.12),
+                Tone(620.0, 20, 0.15, 580.0)
+            )
+            SoundPack.ORCHESTRAL_BRASS -> listOf(
+                Tone(220.0, 44, 0.34, 196.0, noiseMix = 0.08),
+                Tone(440.0, 32, 0.16, 440.0)
+            )
+            SoundPack.LOFI_VINYL -> listOf(
+                Tone(165.0, 42, 0.30, 108.0, noiseMix = 0.22)
+            )
         }
         playToneSequence(tones)
     }
@@ -99,6 +122,30 @@ class ChessSoundManager {
             SoundPack.SCI_FI -> listOf(
                 Tone(860.0, 52, 0.26, 260.0, fmRate = 30.0, fmDepth = 48.0),
                 Tone(220.0, 48, 0.22, 120.0, noiseMix = 0.28)
+            )
+            SoundPack.COSMIC_ALIEN -> listOf(
+                Tone(920.0, 44, 0.28, 240.0, fmRate = 36.0, fmDepth = 90.0),
+                Tone(320.0, 54, 0.26, 780.0, fmRate = 24.0, fmDepth = 55.0)
+            )
+            SoundPack.CRYSTAL_CHIME -> listOf(
+                Tone(1568.0, 45, 0.28, 1975.0),
+                Tone(2093.0, 75, 0.22, 1568.0, noiseMix = 0.12)
+            )
+            SoundPack.MECHANICAL_SWITCH -> listOf(
+                Tone(1240.0, 18, 0.38, 380.0, noiseMix = 0.65),
+                Tone(180.0, 34, 0.34, 90.0, noiseMix = 0.40)
+            )
+            SoundPack.BAMBOO_ZEN -> listOf(
+                Tone(440.0, 36, 0.40, 220.0, noiseMix = 0.22),
+                Tone(880.0, 28, 0.18, 660.0)
+            )
+            SoundPack.ORCHESTRAL_BRASS -> listOf(
+                Tone(146.8, 60, 0.45, 92.0, noiseMix = 0.35),
+                Tone(587.3, 45, 0.22, 440.0)
+            )
+            SoundPack.LOFI_VINYL -> listOf(
+                Tone(210.0, 52, 0.36, 95.0, noiseMix = 0.34),
+                Tone(392.0, 30, 0.16, 293.0)
             )
         }
         playToneSequence(tones)
@@ -127,6 +174,24 @@ class ChessSoundManager {
                 Tone(987.0, 120, 0.24, 960.0)
             )
         )
+    }
+
+    fun playPromotion() {
+        if (hapticsEnabled) vibrate(longArrayOf(0, 18, 30, 26), intArrayOf(0, 150, 0, 210))
+        if (voiceCalloutsEnabled) speakCallout("Promotion")
+        if (!enabled) return
+        playToneSequence(
+            listOf(
+                Tone(523.25, 60, 0.24, 587.33),
+                Tone(659.25, 70, 0.26, 783.99),
+                Tone(1046.5, 140, 0.28, 1046.5)
+            )
+        )
+    }
+
+    fun playLowTimePulse() {
+        if (!enabled) return
+        playToneSequence(listOf(Tone(660.0, 24, 0.16, 440.0)))
     }
 
     fun playClockTick() {
@@ -159,88 +224,90 @@ class ChessSoundManager {
         if (!enabled) return
         val tones = when (effect) {
             CheckmateEffect.SLOW_TIME -> listOf(
-                Tone(170.0, 480, 0.48, 48.0),
-                Tone(92.0, 520, 0.36, 36.0),
-                Tone(520.0, 140, 0.14, 180.0)
+                Tone(260.0, 360, 0.44, 65.0),
+                Tone(110.0, 480, 0.42, 38.0),
+                Tone(784.0, 160, 0.22, 523.25),
+                Tone(1046.5, 240, 0.20, 1046.5)
             )
             CheckmateEffect.SHATTER -> listOf(
-                Tone(1600.0, 70, 0.35, 920.0, noiseMix = 0.78),
-                Tone(1240.0, 85, 0.28, 640.0, noiseMix = 0.65),
-                Tone(2150.0, 130, 0.22, 1380.0, noiseMix = 0.35),
-                Tone(180.0, 180, 0.26, 75.0, noiseMix = 0.40)
+                Tone(1800.0, 80, 0.38, 920.0, noiseMix = 0.80),
+                Tone(1340.0, 95, 0.32, 640.0, noiseMix = 0.68),
+                Tone(2250.0, 150, 0.24, 1380.0, noiseMix = 0.38),
+                Tone(160.0, 220, 0.32, 62.0, noiseMix = 0.42)
             )
             CheckmateEffect.UFO_ABDUCTION -> listOf(
-                Tone(240.0, 200, 0.28, 520.0, fmRate = 18.0, fmDepth = 38.0),
-                Tone(520.0, 220, 0.30, 880.0, fmRate = 22.0, fmDepth = 45.0),
-                Tone(880.0, 160, 0.24, 1520.0, fmRate = 28.0, fmDepth = 28.0)
+                Tone(240.0, 220, 0.30, 560.0, fmRate = 20.0, fmDepth = 48.0),
+                Tone(560.0, 240, 0.34, 960.0, fmRate = 24.0, fmDepth = 55.0),
+                Tone(960.0, 200, 0.26, 1620.0, fmRate = 30.0, fmDepth = 36.0)
             )
             CheckmateEffect.SLICE -> listOf(
-                Tone(2400.0, 110, 0.42, 420.0, noiseMix = 0.72),
-                Tone(1100.0, 190, 0.24, 340.0, noiseMix = 0.18)
+                Tone(2600.0, 120, 0.46, 380.0, noiseMix = 0.76),
+                Tone(1220.0, 220, 0.28, 290.0, noiseMix = 0.22),
+                Tone(140.0, 140, 0.30, 72.0)
             )
             CheckmateEffect.BURN -> listOf(
-                Tone(145.0, 220, 0.40, 95.0, noiseMix = 0.85),
-                Tone(260.0, 260, 0.34, 110.0, noiseMix = 0.88),
-                Tone(120.0, 240, 0.26, 65.0, noiseMix = 0.72)
+                Tone(145.0, 240, 0.42, 95.0, noiseMix = 0.85),
+                Tone(280.0, 280, 0.36, 110.0, noiseMix = 0.90),
+                Tone(115.0, 260, 0.30, 58.0, noiseMix = 0.75)
             )
             CheckmateEffect.LIGHTNING -> listOf(
-                Tone(1900.0, 95, 0.50, 220.0, noiseMix = 0.92),
-                Tone(115.0, 320, 0.45, 42.0, noiseMix = 0.65),
-                Tone(72.0, 280, 0.32, 34.0, noiseMix = 0.50)
+                Tone(2100.0, 100, 0.52, 210.0, noiseMix = 0.92),
+                Tone(120.0, 340, 0.48, 42.0, noiseMix = 0.68),
+                Tone(72.0, 300, 0.36, 34.0, noiseMix = 0.52)
             )
             CheckmateEffect.ICE_FREEZE -> listOf(
-                Tone(1046.5, 95, 0.26, 1060.0),
-                Tone(1318.5, 110, 0.28, 1340.0),
-                Tone(1568.0, 130, 0.26, 1580.0),
-                Tone(2093.0, 240, 0.22, 2060.0, noiseMix = 0.12)
+                Tone(1046.5, 95, 0.28, 1060.0),
+                Tone(1318.5, 110, 0.30, 1340.0),
+                Tone(1568.0, 130, 0.28, 1580.0),
+                Tone(2093.0, 260, 0.25, 2060.0, noiseMix = 0.14)
             )
             CheckmateEffect.BLACK_HOLE -> listOf(
-                Tone(210.0, 280, 0.38, 82.0, fmRate = 9.0, fmDepth = 22.0),
-                Tone(110.0, 320, 0.46, 36.0, fmRate = 14.0, fmDepth = 18.0),
-                Tone(48.0, 260, 0.40, 28.0)
+                Tone(220.0, 300, 0.40, 82.0, fmRate = 9.0, fmDepth = 26.0),
+                Tone(110.0, 340, 0.48, 36.0, fmRate = 14.0, fmDepth = 20.0),
+                Tone(48.0, 280, 0.44, 28.0)
             )
             CheckmateEffect.METEOR_SMASH -> listOf(
-                Tone(920.0, 160, 0.36, 180.0, noiseMix = 0.45),
-                Tone(120.0, 320, 0.50, 38.0, noiseMix = 0.80),
-                Tone(65.0, 260, 0.38, 30.0, noiseMix = 0.55)
+                Tone(960.0, 180, 0.38, 180.0, noiseMix = 0.48),
+                Tone(120.0, 340, 0.52, 38.0, noiseMix = 0.82),
+                Tone(65.0, 280, 0.40, 30.0, noiseMix = 0.55)
             )
             CheckmateEffect.GLITCH_DELETE -> listOf(
-                Tone(1320.0, 42, 0.30, 360.0, noiseMix = 0.55),
-                Tone(420.0, 40, 0.28, 1680.0, noiseMix = 0.60),
-                Tone(980.0, 48, 0.26, 180.0, noiseMix = 0.70),
-                Tone(240.0, 120, 0.22, 85.0, noiseMix = 0.85)
+                Tone(1380.0, 44, 0.32, 320.0, noiseMix = 0.58),
+                Tone(410.0, 44, 0.30, 1740.0, noiseMix = 0.62),
+                Tone(1040.0, 52, 0.28, 180.0, noiseMix = 0.72),
+                Tone(220.0, 140, 0.26, 75.0, noiseMix = 0.85)
             )
             CheckmateEffect.PORTAL_DROP -> listOf(
-                Tone(640.0, 180, 0.26, 260.0, fmRate = 15.0, fmDepth = 42.0),
-                Tone(280.0, 220, 0.32, 92.0, fmRate = 18.0, fmDepth = 26.0),
-                Tone(140.0, 180, 0.22, 48.0)
+                Tone(680.0, 200, 0.28, 260.0, fmRate = 16.0, fmDepth = 45.0),
+                Tone(280.0, 240, 0.34, 92.0, fmRate = 18.0, fmDepth = 28.0),
+                Tone(140.0, 200, 0.26, 48.0)
             )
             CheckmateEffect.CROWN_CRUSH -> listOf(
-                Tone(440.0, 120, 0.28, 220.0),
-                Tone(110.0, 210, 0.46, 52.0, noiseMix = 0.45),
-                Tone(880.0, 240, 0.26, 880.0),
-                Tone(1318.5, 280, 0.22, 1318.5)
+                Tone(440.0, 120, 0.30, 220.0),
+                Tone(110.0, 220, 0.48, 52.0, noiseMix = 0.45),
+                Tone(880.0, 240, 0.28, 880.0),
+                Tone(1318.5, 300, 0.25, 1318.5)
             )
             CheckmateEffect.TSUNAMI_WAVE -> listOf(
-                Tone(240.0, 260, 0.36, 95.0, noiseMix = 0.88),
-                Tone(180.0, 320, 0.42, 68.0, noiseMix = 0.92),
-                Tone(92.0, 240, 0.30, 48.0, noiseMix = 0.72)
+                Tone(240.0, 280, 0.38, 95.0, noiseMix = 0.88),
+                Tone(180.0, 340, 0.44, 68.0, noiseMix = 0.92),
+                Tone(92.0, 260, 0.32, 48.0, noiseMix = 0.72)
             )
             CheckmateEffect.TORNADO_SPIN -> listOf(
-                Tone(190.0, 220, 0.28, 520.0, noiseMix = 0.70, fmRate = 12.0, fmDepth = 45.0),
-                Tone(520.0, 260, 0.32, 780.0, noiseMix = 0.65, fmRate = 18.0, fmDepth = 60.0),
-                Tone(780.0, 180, 0.22, 260.0, noiseMix = 0.55)
+                Tone(190.0, 240, 0.30, 540.0, noiseMix = 0.70, fmRate = 12.0, fmDepth = 48.0),
+                Tone(540.0, 280, 0.34, 820.0, noiseMix = 0.65, fmRate = 18.0, fmDepth = 65.0),
+                Tone(820.0, 200, 0.24, 240.0, noiseMix = 0.55)
             )
             CheckmateEffect.ORBITAL_BEAM -> listOf(
-                Tone(1180.0, 120, 0.30, 1480.0),
-                Tone(1640.0, 280, 0.46, 180.0, noiseMix = 0.68, fmRate = 32.0, fmDepth = 95.0),
-                Tone(82.0, 300, 0.42, 34.0, noiseMix = 0.45)
+                Tone(1240.0, 130, 0.32, 1540.0),
+                Tone(1720.0, 300, 0.48, 180.0, noiseMix = 0.70, fmRate = 34.0, fmDepth = 100.0),
+                Tone(82.0, 320, 0.44, 34.0, noiseMix = 0.48)
             )
             CheckmateEffect.KNIGHT_STAMPEDE -> listOf(
-                Tone(165.0, 70, 0.38, 105.0, noiseMix = 0.48),
-                Tone(175.0, 70, 0.40, 110.0, noiseMix = 0.48),
-                Tone(195.0, 80, 0.44, 115.0, noiseMix = 0.52),
-                Tone(220.0, 140, 0.48, 82.0, noiseMix = 0.62)
+                Tone(165.0, 75, 0.40, 105.0, noiseMix = 0.48),
+                Tone(175.0, 75, 0.42, 110.0, noiseMix = 0.48),
+                Tone(195.0, 85, 0.46, 115.0, noiseMix = 0.52),
+                Tone(220.0, 160, 0.50, 78.0, noiseMix = 0.64)
             )
         }
         playToneSequence(tones)

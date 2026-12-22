@@ -3,19 +3,6 @@ package com.example.chess
 import androidx.compose.ui.graphics.Color
 import kotlin.math.abs
 
-enum class AmbientLoop(val displayName: String, val subtitle: String, val accentColor: Color) {
-    OFF("Off", "Silent focus", Color(0xFF94A3B8)),
-    RAIN("Rain", "Soft steady rainfall", Color(0xFF60A5FA)),
-    CLOCK_TICK("Clock", "Gentle tournament pulse", Color(0xFFFBBF24)),
-    SYNTH_PULSE("Synth", "Deep ambient drone", Color(0xFFA78BFA)),
-    SOFT_LOFI("Lo-Fi", "Warm hypnotic chords", Color(0xFF34D399));
-
-    companion object {
-        fun fromNameSafe(name: String): AmbientLoop =
-            entries.firstOrNull { it.name == name } ?: OFF
-    }
-}
-
 data class BlunderCard(
     val id: String,
     val fen: String,
@@ -347,32 +334,42 @@ object CrazyhouseHelper {
         return type != PieceType.KING
     }
 
+    fun isLegalDrop(board: ChessBoard, piece: Piece, square: Square): Boolean {
+        if (!canDropOn(board, piece.type, square)) return false
+        val after = dropPiece(board, piece, square)
+        return !after.isInCheck(piece.color)
+    }
+
     fun dropPiece(board: ChessBoard, piece: Piece, square: Square): ChessBoard {
-        val parts = board.toFen().split(" ").toMutableList()
-        val ranks = parts[0].split("/").toMutableList()
-        val grid = MutableList(8) { r ->
-            val row = mutableListOf<Char?>()
-            for (ch in ranks[r]) {
-                if (ch.isDigit()) repeat(ch.digitToInt()) { row.add(null) } else row.add(ch)
-            }
-            row
-        }
-        grid[square.row][square.col] = piece.toFenChar()
-        parts[0] = grid.joinToString("/") { row ->
-            val sb = StringBuilder()
-            var empty = 0
-            for (cell in row) {
-                if (cell == null) empty++ else {
-                    if (empty > 0) { sb.append(empty); empty = 0 }
-                    sb.append(cell)
-                }
-            }
-            if (empty > 0) sb.append(empty)
-            sb.toString()
-        }
-        parts[1] = if (piece.color == PieceColor.WHITE) "b" else "w"
-        parts[3] = "-"
-        return ChessBoard.fromFen(parts.joinToString(" "))
+        val next = board.cloneSquares()
+        next[square.row * 8 + square.col] = piece
+        val temp = ChessBoard(
+            squares = next,
+            sideToMove = piece.color.opposite(),
+            whiteCastleKing = board.whiteCastleKing,
+            whiteCastleQueen = board.whiteCastleQueen,
+            blackCastleKing = board.blackCastleKing,
+            blackCastleQueen = board.blackCastleQueen,
+            enPassantTarget = null,
+            halfMoveClock = 0,
+            fullMoveNumber = if (board.sideToMove == PieceColor.BLACK) board.fullMoveNumber + 1 else board.fullMoveNumber,
+            positionCounts = emptyMap()
+        )
+        val key = temp.positionKey()
+        val updatedCounts = board.positionCounts.toMutableMap()
+        updatedCounts[key] = (updatedCounts[key] ?: 0) + 1
+        return ChessBoard(
+            squares = next,
+            sideToMove = temp.sideToMove,
+            whiteCastleKing = temp.whiteCastleKing,
+            whiteCastleQueen = temp.whiteCastleQueen,
+            blackCastleKing = temp.blackCastleKing,
+            blackCastleQueen = temp.blackCastleQueen,
+            enPassantTarget = null,
+            halfMoveClock = 0,
+            fullMoveNumber = temp.fullMoveNumber,
+            positionCounts = updatedCounts
+        )
     }
 }
 
@@ -413,33 +410,18 @@ object BoardHexUtils {
         return "#%02X%02X%02X".format(r, g, b)
     }
 
-    fun buildCustomTheme(
+    fun resolveSquareColors(
         base: BoardTheme,
+        customEnabled: Boolean,
         lightHex: String,
         darkHex: String
-    ): BoardTheme = base
-
-    fun customPieceTint(
-        base: PieceTint,
-        hex: String
-    ): PieceTint {
-        val fill = parseHexColor(hex, base.fill)
-        val shade = Color(
-            red = (fill.red * 0.72f).coerceIn(0f, 1f),
-            green = (fill.green * 0.72f).coerceIn(0f, 1f),
-            blue = (fill.blue * 0.72f).coerceIn(0f, 1f),
-            alpha = 1f
-        )
-        val highlight = Color(
-            red = (fill.red * 1.18f + 0.08f).coerceIn(0f, 1f),
-            green = (fill.green * 1.18f + 0.08f).coerceIn(0f, 1f),
-            blue = (fill.blue * 1.18f + 0.08f).coerceIn(0f, 1f),
-            alpha = 1f
-        )
-        val isBright = (fill.red * 0.299f + fill.green * 0.587f + fill.blue * 0.114f) > 0.55f
-        val stroke = if (isBright) Color(0xFF09090B) else Color(0xFFFAFAFA)
-        return base
+    ): Pair<Color, Color> {
+        if (!customEnabled) return base.lightSquare to base.darkSquare
+        return parseHexColor(lightHex, base.lightSquare) to parseHexColor(darkHex, base.darkSquare)
     }
+
+    fun isBrightColor(c: Color): Boolean =
+        (c.red * 0.299f + c.green * 0.587f + c.blue * 0.114f) > 0.55f
 }
 
 fun ChessMove.formatSanFallback(board: ChessBoard): String {

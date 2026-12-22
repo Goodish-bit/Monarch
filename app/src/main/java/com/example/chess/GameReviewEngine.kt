@@ -3,6 +3,12 @@ package com.example.chess
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
+data class PhaseAccuracy(
+    val opening: Int,
+    val middlegame: Int,
+    val endgame: Int
+)
+
 data class MistakeDrill(
     val plyIndex: Int,
     val moveNumber: Int,
@@ -21,13 +27,14 @@ data class GameReviewSummary(
     val moveGrades: List<MoveQuality>,
     val evalCurve: List<Float>, // -1f (Black winning) to +1f (White winning)
     val gradeCounts: Map<MoveQuality, Int>,
-    val mistakeDrills: List<MistakeDrill>
+    val mistakeDrills: List<MistakeDrill>,
+    val phaseAccuracy: PhaseAccuracy = PhaseAccuracy(85, 85, 85)
 )
 
 object GameReviewEngine {
     /**
      * Evaluates a game's board snapshots using ChessAiEngine (depth = 1 for crisp speed)
-     * and computes real accuracy %, per-move grades, eval curve, and retryable mistakes.
+     * and computes real accuracy %, phase breakdown, per-move grades, eval curve, and mistake drills.
      */
     fun analyzeGame(
         boardSnapshots: List<ChessBoard>,
@@ -43,11 +50,12 @@ object GameReviewEngine {
                 moveGrades = emptyList(),
                 evalCurve = listOf(0f),
                 gradeCounts = emptyMap(),
-                mistakeDrills = emptyList()
+                mistakeDrills = emptyList(),
+                phaseAccuracy = PhaseAccuracy(80, 80, 80)
             )
         }
 
-        val maxPlies = minOf(playedMoves.size, boardSnapshots.size - 1, 44)
+        val maxPlies = minOf(playedMoves.size, boardSnapshots.size - 1, 56)
         val evalsCp = ArrayList<Int>(maxPlies + 1)
         val bestMoves = ArrayList<EvaluationResult>(maxPlies)
 
@@ -62,6 +70,9 @@ object GameReviewEngine {
         val moveGrades = mutableListOf<MoveQuality>()
         val whiteLosses = mutableListOf<Int>()
         val blackLosses = mutableListOf<Int>()
+        val openingLosses = mutableListOf<Int>()
+        val middleLosses = mutableListOf<Int>()
+        val endgameLosses = mutableListOf<Int>()
         val counts = mutableMapOf<MoveQuality, Int>()
         val drills = mutableListOf<MistakeDrill>()
 
@@ -70,9 +81,16 @@ object GameReviewEngine {
             val side = boardBefore.sideToMove
             val beforeCp = evalsCp[i]
             val afterCp = evalsCp[i + 1]
-            // Positive loss means the side to move made the position worse
             val cpLoss = (if (side == PieceColor.WHITE) beforeCp - afterCp else afterCp - beforeCp).coerceAtLeast(0)
             if (side == PieceColor.WHITE) whiteLosses.add(cpLoss) else blackLosses.add(cpLoss)
+
+            if (side == playerColor) {
+                when {
+                    i < 16 -> openingLosses.add(cpLoss)
+                    i < 38 -> middleLosses.add(cpLoss)
+                    else -> endgameLosses.add(cpLoss)
+                }
+            }
 
             val best = bestMoves[i]
             val matchedBest = best.bestMove != null && playedMoves[i].from == best.bestMove.from && playedMoves[i].to == best.bestMove.to
@@ -117,7 +135,12 @@ object GameReviewEngine {
             moveGrades = moveGrades,
             evalCurve = curve,
             gradeCounts = counts,
-            mistakeDrills = drills
+            mistakeDrills = drills,
+            phaseAccuracy = PhaseAccuracy(
+                opening = accuracyFromLosses(openingLosses),
+                middlegame = accuracyFromLosses(middleLosses),
+                endgame = accuracyFromLosses(endgameLosses)
+            )
         )
     }
 

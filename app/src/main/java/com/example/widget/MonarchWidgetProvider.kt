@@ -3,6 +3,7 @@ package com.example.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -18,7 +19,10 @@ class MonarchWidgetProvider : AppWidgetProvider() {
         for (widgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_monarch)
             views.setTextViewText(R.id.widget_elo, "ELO $rating")
-            views.setTextViewText(R.id.widget_streak, if (streak > 0) "Streak $streak · Daily Puzzle Ready" else "Tap to play Daily Puzzle")
+            views.setTextViewText(
+                R.id.widget_streak,
+                if (streak > 0) "Streak $streak · Daily Puzzle Ready" else "Tap to play Daily Puzzle"
+            )
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -45,6 +49,21 @@ class MonarchWidgetProvider : AppWidgetProvider() {
                 .putInt(KEY_RATING, rating)
                 .putInt(KEY_STREAK, streak)
                 .apply()
+
+            try {
+                val manager = AppWidgetManager.getInstance(context)
+                val component = ComponentName(context, MonarchWidgetProvider::class.java)
+                val ids = manager.getAppWidgetIds(component)
+                if (ids != null && ids.isNotEmpty()) {
+                    val intent = Intent(context, MonarchWidgetProvider::class.java).apply {
+                        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    }
+                    context.sendBroadcast(intent)
+                }
+            } catch (_: Throwable) {
+                // Ignore if widgets are unsupported in test environment
+            }
         }
     }
 }

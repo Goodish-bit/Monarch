@@ -64,8 +64,8 @@ jobs:
           echo "========================================"
           echo "::notice title=APK Fingerprints (Add to Firebase)::SHA-1: $SHA1 | SHA-256: $SHA256"
           {
-            echo "### APK Signing Fingerprints"
-            echo "Add both to **Firebase Console -> Project Settings -> Your apps -> Monarch**:"
+            echo "### Monarch Chess APK Signing Fingerprints"
+            echo "Add both to **Firebase Console -> Project Settings -> Your apps -> Monarch Chess** (\`com.aistudio.monarchchess.qkvtrm\`):"
             echo "- **SHA-1:** \`$SHA1\`"
             echo "- **SHA-256:** \`$SHA256\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -102,7 +102,7 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: monarch-debug-apk
+          name: monarch-chess-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

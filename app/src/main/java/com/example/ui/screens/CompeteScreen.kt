@@ -83,22 +83,30 @@ import com.example.data.SavedGame
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.chess.CheckmateEffect
-import com.example.chess.AmbientLoop
+import com.example.chess.GmTriviaLibrary
 import com.example.chess.OpeningStat
+import com.example.chess.RivalryRecord
+import com.example.chess.SkillRadarMetrics
 import com.example.ui.components.AvatarWithFrame
+import com.example.ui.components.BotRivalryCard
 import com.example.ui.components.CheckmateEffectCustomizerCard
+import com.example.ui.components.DailyTriviaCard
 import com.example.ui.components.GlassBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.HexColorStudioCard
 import com.example.ui.components.PersonalStatsCard
 import com.example.ui.components.PieceCustomizerCard
 import com.example.ui.components.ProfileFramePicker
+import com.example.ui.components.SkillRadarCard
 import com.example.ui.components.TrophyCaseCard
 import com.example.ui.components.XpAndQuestsCard
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassTokens
 import com.example.util.MoveNotificationManager
 import com.example.util.PgnExporter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun CompeteScreen(
@@ -148,14 +156,16 @@ fun CompeteScreen(
     onAnalyzeSavedGame: (SavedGame) -> Unit,
     onSignOut: () -> Unit,
     onNotify: (String) -> Unit,
-    ambientLoop: AmbientLoop = AmbientLoop.OFF,
     moveTrailsEnabled: Boolean = true,
     pieceGlowAuras: Boolean = true,
     customHexEnabled: Boolean = false,
     customLightHex: String = "#E2E8F0",
     customDarkHex: String = "#1E293B",
     openingStats: List<OpeningStat> = emptyList(),
-    onSelectAmbientLoop: (AmbientLoop) -> Unit = {},
+    streakFreezes: Int = 1,
+    botRivalries: Map<String, RivalryRecord> = emptyMap(),
+    dailyTriviaCompleted: Boolean = false,
+    onCompleteDailyTrivia: () -> Unit = {},
     onToggleMoveTrails: (Boolean) -> Unit = {},
     onTogglePieceGlows: (Boolean) -> Unit = {},
     onToggleCustomHex: (Boolean) -> Unit = {},
@@ -232,13 +242,22 @@ fun CompeteScreen(
             }
         }
 
-        // Monarch 2.0 XP, Daily Quests, Profile Frame, Trophy Case & Analytics
+        // Monarch Chess XP, Daily Quests, Profile Frame, Trophy Case, Radar & Analytics
         item {
             XpAndQuestsCard(
                 stats = unlockStats,
                 gamesToday = gamesToday,
                 puzzlesToday = puzzlesToday,
-                capturesToday = capturesToday
+                capturesToday = capturesToday,
+                streakFreezes = streakFreezes
+            )
+        }
+        item {
+            val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+            DailyTriviaCard(
+                question = GmTriviaLibrary.todayQuestion(todayKey),
+                completedToday = dailyTriviaCompleted,
+                onCompleted = onCompleteDailyTrivia
             )
         }
         item {
@@ -255,6 +274,11 @@ fun CompeteScreen(
             )
         }
         item {
+            SkillRadarCard(
+                metrics = SkillRadarMetrics.compute(unlockStats, openingStats.size)
+            )
+        }
+        item {
             PersonalStatsCard(
                 eloHistory = eloHistory,
                 whiteWins = whiteWins,
@@ -263,6 +287,9 @@ fun CompeteScreen(
                 blackGames = blackGames,
                 stats = unlockStats
             )
+        }
+        item {
+            BotRivalryCard(rivalries = botRivalries)
         }
 
         // Board Theme Customizer
@@ -317,10 +344,8 @@ fun CompeteScreen(
                 onSelectAtmosphere = onSelectAtmosphere,
                 onSelectBoardTexture = onSelectBoardTexture,
                 onUpdateVisualSettings = onUpdateVisualSettings,
-                ambientLoop = ambientLoop,
                 moveTrailsEnabled = moveTrailsEnabled,
                 pieceGlowAuras = pieceGlowAuras,
-                onSelectAmbientLoop = onSelectAmbientLoop,
                 onToggleMoveTrails = onToggleMoveTrails,
                 onTogglePieceGlows = onTogglePieceGlows,
                 onPreviewSound = onPreviewCheckmateSound
@@ -530,7 +555,7 @@ fun CompeteScreen(
                                     }
                                     OutlinedButton(
                                         onClick = {
-                                            PgnExporter.copyToClipboard(context, "Monarch PGN", game.pgn)
+                                            PgnExporter.copyToClipboard(context, "Monarch Chess PGN", game.pgn)
                                             onNotify("PGN copied to clipboard.")
                                         },
                                         shape = CircleShape,
@@ -539,7 +564,7 @@ fun CompeteScreen(
                                         Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy PGN", modifier = Modifier.size(16.dp))
                                     }
                                     OutlinedButton(
-                                        onClick = { PgnExporter.sharePgn(context, "Monarch Game vs ${game.opponentName}", game.pgn) },
+                                        onClick = { PgnExporter.sharePgn(context, "Monarch Chess vs ${game.opponentName}", game.pgn) },
                                         shape = CircleShape,
                                         modifier = Modifier.height(48.dp)
                                     ) {

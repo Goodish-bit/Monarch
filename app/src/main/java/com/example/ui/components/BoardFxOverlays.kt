@@ -118,7 +118,7 @@ fun DrawScope.drawBoardTexture(texture: BoardTexture, cellSize: Float) {
             for (i in 0 until lines) {
                 val y = (size.height / lines) * i + ((i % 3) * 1.5f)
                 drawLine(
-                    color = Color(0xFF3E2723).copy(alpha = if (i % 4 == 0) 0.11f else 0.06f),
+                    color = Color(0xFF3E2723).copy(alpha = if (i % 4 == 0) 0.12f else 0.06f),
                     start = Offset(0f, y),
                     end = Offset(size.width, y + sin(i * 0.9f) * 3f),
                     strokeWidth = 1.6f
@@ -126,10 +126,10 @@ fun DrawScope.drawBoardTexture(texture: BoardTexture, cellSize: Float) {
             }
         }
         BoardTexture.MARBLE -> {
-            for (i in 0 until 9) {
+            for (i in 0 until 10) {
                 val sx = (i * size.width / 8f) - size.width * 0.1f
                 drawLine(
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = Color.White.copy(alpha = 0.09f),
                     start = Offset(sx, 0f),
                     end = Offset(sx + size.width * 0.35f, size.height),
                     strokeWidth = 2.4f + (i % 3) * 1.2f
@@ -139,25 +139,79 @@ fun DrawScope.drawBoardTexture(texture: BoardTexture, cellSize: Float) {
         BoardTexture.CYBER_GRID -> {
             for (i in 1..7) {
                 val pos = i * cellSize
+                drawLine(Color(0xFF22D3EE).copy(alpha = 0.22f), Offset(pos, 0f), Offset(pos, size.height), strokeWidth = 1.4f)
+                drawLine(Color(0xFF22D3EE).copy(alpha = 0.22f), Offset(0f, pos), Offset(size.width, pos), strokeWidth = 1.4f)
+            }
+            drawRect(Color(0xFF22D3EE).copy(alpha = 0.28f), Offset.Zero, size, style = Stroke(width = 3f))
+        }
+        BoardTexture.BRUSHED_STEEL -> {
+            for (i in 0 until 36) {
+                val y = (size.height / 36f) * i
                 drawLine(
-                    color = Color(0xFF22D3EE).copy(alpha = 0.20f),
-                    start = Offset(pos, 0f),
-                    end = Offset(pos, size.height),
-                    strokeWidth = 1.4f
-                )
-                drawLine(
-                    color = Color(0xFF22D3EE).copy(alpha = 0.20f),
-                    start = Offset(0f, pos),
-                    end = Offset(size.width, pos),
-                    strokeWidth = 1.4f
+                    color = if (i % 2 == 0) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.07f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.2f
                 )
             }
-            drawRect(
-                color = Color(0xFF22D3EE).copy(alpha = 0.28f),
-                topLeft = Offset.Zero,
-                size = size,
-                style = Stroke(width = 3f)
-            )
+        }
+        BoardTexture.CARBON_FIBER -> {
+            val step = (cellSize / 4f).coerceAtLeast(8f)
+            var y = 0f
+            var row = 0
+            while (y < size.height) {
+                var x = if (row % 2 == 0) 0f else step * 0.5f
+                while (x < size.width) {
+                    drawRect(Color.Black.copy(alpha = 0.12f), Offset(x, y), Size(step * 0.48f, step * 0.48f))
+                    x += step
+                }
+                y += step * 0.65f
+                row++
+            }
+        }
+        BoardTexture.LINEN_WEAVE -> {
+            val step = (cellSize / 5f).coerceAtLeast(6f)
+            var p = 0f
+            while (p < size.width) {
+                drawLine(Color.White.copy(alpha = 0.055f), Offset(p, 0f), Offset(p, size.height), strokeWidth = 1f)
+                drawLine(Color.Black.copy(alpha = 0.055f), Offset(0f, p), Offset(size.width, p), strokeWidth = 1f)
+                p += step
+            }
+        }
+        BoardTexture.SLATE_STONE -> {
+            for (i in 0 until 18) {
+                val x = (((i * 67) % 100) / 100f) * size.width
+                val y = (((i * 43) % 100) / 100f) * size.height
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.10f),
+                    start = Offset(x, y),
+                    end = Offset(x + 28f, y + ((i % 5) - 2) * 8f),
+                    strokeWidth = 1.8f
+                )
+            }
+        }
+        BoardTexture.TERRAZZO -> {
+            val chips = listOf(Color(0xFFFBBF24), Color(0xFF34D399), Color(0xFFF472B6), Color.White)
+            for (i in 0 until 32) {
+                val cx = (((i * 79 + 13) % 97) / 97f) * size.width
+                val cy = (((i * 53 + 29) % 97) / 97f) * size.height
+                drawCircle(chips[i % chips.size].copy(alpha = 0.14f), radius = 2.5f + (i % 4), center = Offset(cx, cy))
+            }
+        }
+        BoardTexture.GALAXY_DUST -> {
+            for (i in 0 until 36) {
+                val gx = (((i * 83 + 7) % 100) / 100f) * size.width
+                val gy = (((i * 47 + 19) % 100) / 100f) * size.height
+                val col = if (i % 3 == 0) Color(0xFFA78BFA) else if (i % 3 == 1) Color(0xFF38BDF8) else Color.White
+                drawCircle(col.copy(alpha = 0.16f), radius = 1.5f + (i % 3), center = Offset(gx, gy))
+            }
+        }
+        BoardTexture.PARCHMENT -> {
+            drawRect(Color(0xFFF59E0B).copy(alpha = 0.06f), Offset.Zero, size)
+            for (i in 0 until 14) {
+                val y = (size.height / 14f) * i
+                drawLine(Color(0xFF78350F).copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y + cos(i * 1.1f) * 2f), strokeWidth = 1.2f)
+            }
         }
     }
 }
@@ -179,4 +233,21 @@ fun computeThreatSquares(board: ChessBoard, side: PieceColor = board.sideToMove)
         }
     }
     return threats
+}
+
+/**
+ * Returns control tension per square: +1 = controlled by White only, -1 = Black only, 0 = neutral.
+ */
+fun computeSquareHeatMap(board: ChessBoard): Map<Square, Int> {
+    val map = HashMap<Square, Int>(64)
+    for (r in 0..7) {
+        for (c in 0..7) {
+            val sq = Square(r, c)
+            val w = board.isSquareAttacked(sq, PieceColor.WHITE)
+            val b = board.isSquareAttacked(sq, PieceColor.BLACK)
+            val v = (if (w) 1 else 0) - (if (b) 1 else 0)
+            if (v != 0) map[sq] = v
+        }
+    }
+    return map
 }

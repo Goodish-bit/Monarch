@@ -103,6 +103,16 @@ fun GameReviewCard(
                     AccuracyPill("BLACK", review.blackAccuracy, Modifier.weight(1f))
                 }
 
+                // Opening / Middlegame / Endgame breakdown
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AccuracyPill("OPENING", review.phaseAccuracy.opening, Modifier.weight(1f))
+                    AccuracyPill("MIDDLE", review.phaseAccuracy.middlegame, Modifier.weight(1f))
+                    AccuracyPill("ENDGAME", review.phaseAccuracy.endgame, Modifier.weight(1f))
+                }
+
                 // Eval advantage sparkline
                 if (review.evalCurve.size >= 2) {
                     EvalSparkline(

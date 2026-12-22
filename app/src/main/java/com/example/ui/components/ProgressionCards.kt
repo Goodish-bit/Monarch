@@ -95,6 +95,7 @@ fun XpAndQuestsCard(
     gamesToday: Int,
     puzzlesToday: Int,
     capturesToday: Int,
+    streakFreezes: Int = 1,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
@@ -121,13 +122,20 @@ fun XpAndQuestsCard(
                         color = tokens.subtleText
                     )
                 }
-                Text(
-                    "${stats.xp} XP",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "${stats.xp} XP",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        "$streakFreezes Streak Shield${if (streakFreezes == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF38BDF8)
+                    )
+                }
             }
 
             LinearProgressIndicator(

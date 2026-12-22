@@ -271,10 +271,6 @@ private fun AuthenticatedMonarchApp(
     var showSpectator by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(localPrefs.ambientLoop, soundEnabled) {
-        viewModel.ambientAudioManager.setLoop(localPrefs.ambientLoop, soundEnabled)
-    }
-
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
         if (!msg.isNullOrBlank()) {
@@ -411,6 +407,15 @@ private fun AuthenticatedMonarchApp(
                     TournamentScreen(
                         bracket = tournamentBracket,
                         onCreateCup = viewModel::createTournament,
+                        onStartFriendsTournament = viewModel::startFriendsTournament,
+                        onCreateOnlineFriendCup = { tc ->
+                            showTournaments = false
+                            viewModel.createOnlineFriendCup(tc)
+                        },
+                        onJoinOnlineByCode = { code ->
+                            showTournaments = false
+                            viewModel.joinOnlineGame(code)
+                        },
                         onPlayMatch = { match ->
                             showTournaments = false
                             viewModel.playTournamentMatch(match)
@@ -453,6 +458,12 @@ private fun AuthenticatedMonarchApp(
                         onQuickReaction = viewModel::sendQuickReaction,
                         onSelectPromotion = viewModel::selectPromotion,
                         onDismissPromotion = viewModel::dismissPromotion,
+                        onConfirmMove = viewModel::confirmPendingMove,
+                        onCancelConfirmMove = viewModel::cancelPendingMove,
+                        onBerserk = viewModel::triggerBerserk,
+                        onApplySanInput = viewModel::applySanInput,
+                        onSaveNote = viewModel::saveActiveGameNote,
+                        onSwapColorsRematch = viewModel::swapColorsRematch,
                         onUndo = viewModel::undoMove,
                         onFlip = viewModel::flipActiveBoard,
                         onToggleEval = viewModel::toggleEvalBar,
@@ -545,8 +556,11 @@ private fun AuthenticatedMonarchApp(
                                                 onPlayAi = { diff, bot, color, tc, variant, odds ->
                                                     viewModel.startAiGame(diff, bot, color, tc, variant, odds)
                                                 },
-                                                onPlayPassAndPlay = { tc, color, variant, odds ->
-                                                    viewModel.startPassAndPlay(tc, color, variant, odds)
+                                                onPlayPassAndPlay = { tc, color, variant, odds, p1, p2 ->
+                                                    viewModel.startPassAndPlay(tc, color, variant, odds, p1, p2)
+                                                },
+                                                onStartCustomFen = { fen, vsAi, diff, color, tc ->
+                                                    viewModel.startFromCustomFen(fen, vsAi, diff, color, tc)
                                                 },
                                                 onCreateOnline = viewModel::createOnlineGame,
                                                 onJoinOnline = viewModel::joinOnlineGame,
@@ -613,6 +627,9 @@ private fun AuthenticatedMonarchApp(
                                                 onFlip = viewModel::flipAnalysisBoard,
                                                 onReset = viewModel::resetAnalysisBoard,
                                                 onImportFen = viewModel::importFenToAnalysis,
+                                                onPlayFromPosition = { fen ->
+                                                    viewModel.startFromCustomFen(fen, vsAi = true)
+                                                },
                                                 onAskAiCoach = viewModel::askAiCoachForAnalysis,
                                                 onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                                                 onOpenCameraScanner = {
@@ -677,14 +694,16 @@ private fun AuthenticatedMonarchApp(
                                                     }
                                                 },
                                                 onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
-                                                ambientLoop = localPrefs.ambientLoop,
                                                 moveTrailsEnabled = localPrefs.moveTrailsEnabled,
                                                 pieceGlowAuras = localPrefs.pieceGlowAuras,
                                                 customHexEnabled = localPrefs.customHexEnabled,
                                                 customLightHex = localPrefs.customLightHex,
                                                 customDarkHex = localPrefs.customDarkHex,
                                                 openingStats = localPrefs.openingStats,
-                                                onSelectAmbientLoop = viewModel::selectAmbientLoop,
+                                                streakFreezes = localPrefs.streakFreezes,
+                                                botRivalries = localPrefs.botRivalries,
+                                                dailyTriviaCompleted = localPrefs.dailyTriviaDate == PuzzleLibrary.todayKey(),
+                                                onCompleteDailyTrivia = { viewModel.completeDailyTrivia(PuzzleLibrary.todayKey()) },
                                                 onToggleMoveTrails = viewModel::setMoveTrailsEnabled,
                                                 onTogglePieceGlows = viewModel::setPieceGlowAuras,
                                                 onToggleCustomHex = viewModel::setCustomHexEnabled,

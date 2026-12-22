@@ -17,10 +17,11 @@ import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.ProfileFrame
 import com.example.chess.PuzzleLibrary
-import com.example.chess.AmbientLoop
 import com.example.chess.BlunderCard
+import com.example.chess.BoardFrameStyle
 import com.example.chess.OpeningStat
 import com.example.chess.RepertoireNode
+import com.example.chess.RivalryRecord
 import com.example.chess.SoundPack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -64,8 +65,6 @@ data class LocalPrefs(
     val h2hLosses: Int = 0,
     val eloHistory: List<Int> = listOf(1200),
     val customPuzzles: List<String> = emptyList(),
-    // Monarch 3.0 additions
-    val ambientLoop: AmbientLoop = AmbientLoop.OFF,
     val moveTrailsEnabled: Boolean = true,
     val pieceGlowAuras: Boolean = true,
     val customHexEnabled: Boolean = false,
@@ -75,7 +74,12 @@ data class LocalPrefs(
     val coordBestScore: Int = 0,
     val blunderDeck: List<BlunderCard> = emptyList(),
     val repertoire: List<RepertoireNode> = RepertoireNode.DEFAULTS,
-    val openingStats: List<OpeningStat> = emptyList()
+    val openingStats: List<OpeningStat> = emptyList(),
+    // Monarch Chess 4.0 additions
+    val streakFreezes: Int = 1,
+    val dailyTriviaDate: String = "",
+    val botRivalries: Map<String, RivalryRecord> = emptyMap(),
+    val gameNotes: Map<String, Pair<String, String>> = emptyMap()
 )
 
 class PreferencesManager(private val context: Context) {
@@ -124,8 +128,7 @@ class PreferencesManager(private val context: Context) {
     private val keyH2hLosses = intPreferencesKey("h2h_losses")
     private val keyEloHistory = stringPreferencesKey("elo_history_csv")
     private val keyCustomPuzzles = stringPreferencesKey("custom_puzzles_list")
-    // Monarch 3.0 keys
-    private val keyAmbientLoop = stringPreferencesKey("ambient_loop")
+    // Monarch 3.0 & 4.0 keys
     private val keyMoveTrails = booleanPreferencesKey("move_trails_enabled")
     private val keyPieceGlows = booleanPreferencesKey("piece_glow_auras")
     private val keyCustomHexEnabled = booleanPreferencesKey("custom_hex_enabled")
@@ -136,6 +139,21 @@ class PreferencesManager(private val context: Context) {
     private val keyBlunderDeck = stringPreferencesKey("blunder_deck_data")
     private val keyRepertoire = stringPreferencesKey("repertoire_data")
     private val keyOpeningStats = stringPreferencesKey("opening_stats_data")
+    private val keyAutoQueen = booleanPreferencesKey("auto_queen")
+    private val keyConfirmMove = booleanPreferencesKey("confirm_move")
+    private val keyBerserkDefault = booleanPreferencesKey("berserk_default")
+    private val keyAutoFlipPassPlay = booleanPreferencesKey("auto_flip_pass_play")
+    private val keyZenModeDefault = booleanPreferencesKey("zen_mode_default")
+    private val keyMaterialDiffOnly = booleanPreferencesKey("material_diff_only")
+    private val keyAttackHeatmap = booleanPreferencesKey("attack_heatmap")
+    private val keyBoardCornerRadius = intPreferencesKey("board_corner_radius")
+    private val keyBoardFrameStyle = stringPreferencesKey("board_frame_style")
+    private val keyPieceScalePct = intPreferencesKey("piece_scale_pct")
+    private val keyAnimSpeedPct = intPreferencesKey("anim_speed_pct")
+    private val keyStreakFreezes = intPreferencesKey("streak_freezes")
+    private val keyDailyTriviaDate = stringPreferencesKey("daily_trivia_date")
+    private val keyBotRivalries = stringPreferencesKey("bot_rivalries_data")
+    private val keyGameNotes = stringPreferencesKey("game_notes_data")
 
     val prefsFlow: Flow<LocalPrefs> = context.monarchDataStore.data.map { prefs ->
         val today = PuzzleLibrary.todayKey()
@@ -171,7 +189,18 @@ class PreferencesManager(private val context: Context) {
                 dragToMove = prefs[keyDragToMove] ?: true,
                 blindfoldMode = prefs[keyBlindfold] ?: false,
                 threatVision = prefs[keyThreatVision] ?: false,
-                voiceCallouts = prefs[keyVoiceCallouts] ?: false
+                voiceCallouts = prefs[keyVoiceCallouts] ?: false,
+                autoQueen = prefs[keyAutoQueen] ?: true,
+                confirmMove = prefs[keyConfirmMove] ?: false,
+                berserkDefault = prefs[keyBerserkDefault] ?: false,
+                autoFlipPassPlay = prefs[keyAutoFlipPassPlay] ?: false,
+                zenModeDefault = prefs[keyZenModeDefault] ?: false,
+                showMaterialDiffOnly = prefs[keyMaterialDiffOnly] ?: true,
+                showAttackHeatmap = prefs[keyAttackHeatmap] ?: false,
+                boardCornerRadiusDp = (prefs[keyBoardCornerRadius] ?: 10).coerceIn(0, 20),
+                boardFrameStyle = BoardFrameStyle.fromNameSafe(prefs[keyBoardFrameStyle] ?: BoardFrameStyle.SUBTLE.name),
+                pieceScalePct = (prefs[keyPieceScalePct] ?: 100).coerceIn(80, 110),
+                animSpeedPct = (prefs[keyAnimSpeedPct] ?: 100).coerceIn(50, 150)
             ),
             soundEnabled = prefs[keySound] ?: true,
             hapticsEnabled = prefs[keyHaptics] ?: true,
@@ -199,7 +228,6 @@ class PreferencesManager(private val context: Context) {
             h2hLosses = prefs[keyH2hLosses] ?: 0,
             eloHistory = eloList,
             customPuzzles = savedPuzzles,
-            ambientLoop = AmbientLoop.fromNameSafe(prefs[keyAmbientLoop] ?: AmbientLoop.OFF.name),
             moveTrailsEnabled = prefs[keyMoveTrails] ?: true,
             pieceGlowAuras = prefs[keyPieceGlows] ?: true,
             customHexEnabled = prefs[keyCustomHexEnabled] ?: false,
@@ -219,7 +247,11 @@ class PreferencesManager(private val context: Context) {
             openingStats = prefs[keyOpeningStats]
                 ?.split("||")
                 ?.mapNotNull { OpeningStat.decode(it) }
-                ?: emptyList()
+                ?: emptyList(),
+            streakFreezes = prefs[keyStreakFreezes] ?: 1,
+            dailyTriviaDate = prefs[keyDailyTriviaDate] ?: "",
+            botRivalries = RivalryRecord.decodeMap(prefs[keyBotRivalries] ?: ""),
+            gameNotes = decodeNotesMap(prefs[keyGameNotes] ?: "")
         )
     }
 
@@ -242,10 +274,20 @@ class PreferencesManager(private val context: Context) {
         blindfoldMode: Boolean? = null,
         threatVision: Boolean? = null,
         voiceCallouts: Boolean? = null,
+        autoQueen: Boolean? = null,
+        confirmMove: Boolean? = null,
+        berserkDefault: Boolean? = null,
+        autoFlipPassPlay: Boolean? = null,
+        zenModeDefault: Boolean? = null,
+        showMaterialDiffOnly: Boolean? = null,
+        showAttackHeatmap: Boolean? = null,
+        boardCornerRadiusDp: Int? = null,
+        boardFrameStyle: BoardFrameStyle? = null,
+        pieceScalePct: Int? = null,
+        animSpeedPct: Int? = null,
         soundEnabled: Boolean? = null,
         hapticsEnabled: Boolean? = null,
         notificationsEnabled: Boolean? = null,
-        ambientLoop: AmbientLoop? = null,
         moveTrailsEnabled: Boolean? = null,
         pieceGlowAuras: Boolean? = null,
         customHexEnabled: Boolean? = null,
@@ -271,10 +313,20 @@ class PreferencesManager(private val context: Context) {
             blindfoldMode?.let { prefs[keyBlindfold] = it }
             threatVision?.let { prefs[keyThreatVision] = it }
             voiceCallouts?.let { prefs[keyVoiceCallouts] = it }
+            autoQueen?.let { prefs[keyAutoQueen] = it }
+            confirmMove?.let { prefs[keyConfirmMove] = it }
+            berserkDefault?.let { prefs[keyBerserkDefault] = it }
+            autoFlipPassPlay?.let { prefs[keyAutoFlipPassPlay] = it }
+            zenModeDefault?.let { prefs[keyZenModeDefault] = it }
+            showMaterialDiffOnly?.let { prefs[keyMaterialDiffOnly] = it }
+            showAttackHeatmap?.let { prefs[keyAttackHeatmap] = it }
+            boardCornerRadiusDp?.let { prefs[keyBoardCornerRadius] = it.coerceIn(0, 20) }
+            boardFrameStyle?.let { prefs[keyBoardFrameStyle] = it.name }
+            pieceScalePct?.let { prefs[keyPieceScalePct] = it.coerceIn(80, 110) }
+            animSpeedPct?.let { prefs[keyAnimSpeedPct] = it.coerceIn(50, 150) }
             soundEnabled?.let { prefs[keySound] = it }
             hapticsEnabled?.let { prefs[keyHaptics] = it }
             notificationsEnabled?.let { prefs[keyNotifications] = it }
-            ambientLoop?.let { prefs[keyAmbientLoop] = it.name }
             moveTrailsEnabled?.let { prefs[keyMoveTrails] = it }
             pieceGlowAuras?.let { prefs[keyPieceGlows] = it }
             customHexEnabled?.let { prefs[keyCustomHexEnabled] = it }
@@ -316,6 +368,10 @@ class PreferencesManager(private val context: Context) {
                 val streak = (prefs[keyWinStreak] ?: 0) + 1
                 prefs[keyWinStreak] = streak
                 if (streak > (prefs[keyBestWinStreak] ?: 0)) prefs[keyBestWinStreak] = streak
+                // Earn a Streak Freeze every 5-game win streak (cap 3)
+                if (streak > 0 && streak % 5 == 0) {
+                    prefs[keyStreakFreezes] = ((prefs[keyStreakFreezes] ?: 0) + 1).coerceAtMost(3)
+                }
                 prefs[keyXp] = (prefs[keyXp] ?: 0) + 120
                 if (isMate && moveCount > 0) {
                     val prev = prefs[keyFastestMate] ?: 0
@@ -325,8 +381,16 @@ class PreferencesManager(private val context: Context) {
                     prefs[keyBossStage] = bossIndex + 1
                 }
             } else {
-                if (lost) prefs[keyH2hLosses] = (prefs[keyH2hLosses] ?: 0) + 1
-                prefs[keyWinStreak] = 0
+                if (lost) {
+                    prefs[keyH2hLosses] = (prefs[keyH2hLosses] ?: 0) + 1
+                    val freezes = prefs[keyStreakFreezes] ?: 0
+                    val curStreak = prefs[keyWinStreak] ?: 0
+                    if (curStreak >= 2 && freezes > 0) {
+                        prefs[keyStreakFreezes] = freezes - 1
+                    } else {
+                        prefs[keyWinStreak] = 0
+                    }
+                }
                 prefs[keyXp] = (prefs[keyXp] ?: 0) + 45
             }
             if (newElo != null) {
@@ -339,6 +403,46 @@ class PreferencesManager(private val context: Context) {
                 prefs[keyEloHistory] = existing.takeLast(18).joinToString(",")
             }
         }
+    }
+
+    suspend fun recordBotRivalry(botId: String, outcome: Int /* 1 win, 0 draw, -1 loss */) {
+        if (botId.isBlank()) return
+        context.monarchDataStore.edit { prefs ->
+            val map = RivalryRecord.decodeMap(prefs[keyBotRivalries] ?: "").toMutableMap()
+            val cur = map[botId] ?: RivalryRecord(botId, 0, 0, 0)
+            map[botId] = when {
+                outcome > 0 -> cur.copy(wins = cur.wins + 1)
+                outcome < 0 -> cur.copy(losses = cur.losses + 1)
+                else -> cur.copy(draws = cur.draws + 1)
+            }
+            prefs[keyBotRivalries] = RivalryRecord.encodeMap(map)
+        }
+    }
+
+    suspend fun saveGameNote(key: String, tag: String, note: String) {
+        if (key.isBlank()) return
+        context.monarchDataStore.edit { prefs ->
+            val map = decodeNotesMap(prefs[keyGameNotes] ?: "").toMutableMap()
+            map[key] = tag.replace("||", " ").replace("::", " ") to note.replace("||", " ").replace("::", " ")
+            prefs[keyGameNotes] = map.entries.take(40).joinToString("||") { "${it.key}::${it.value.first}::${it.value.second}" }
+        }
+    }
+
+    suspend fun markTriviaCompleted(dateKey: String, correct: Boolean) {
+        context.monarchDataStore.edit { prefs ->
+            prefs[keyDailyTriviaDate] = dateKey
+            if (correct) prefs[keyXp] = (prefs[keyXp] ?: 0) + 40
+        }
+    }
+
+    private fun decodeNotesMap(raw: String): Map<String, Pair<String, String>> {
+        if (raw.isBlank()) return emptyMap()
+        val out = mutableMapOf<String, Pair<String, String>>()
+        raw.split("||").forEach { entry ->
+            val p = entry.split("::")
+            if (p.size >= 3) out[p[0]] = p[1] to p[2]
+        }
+        return out
     }
 
     suspend fun recordCapture() {

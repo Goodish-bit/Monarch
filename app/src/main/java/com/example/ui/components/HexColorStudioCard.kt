@@ -110,7 +110,7 @@ fun HexColorStudioCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf(true to "Light ($lightHex)", false to "Dark ($darkHex)").forEach { (isLight, label) ->
                     val selected = editingLight == isLight
-                    Box(
+                    Row(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -121,12 +121,8 @@ fun HexColorStudioCard(
                                 color = if (selected) MaterialTheme.colorScheme.primary else tokens.borderTop,
                                 shape = RoundedCornerShape(10.dp)
                             )
-                            .padding(horizontal = 10.dp)
-                            .let { mod ->
-                                mod.background(Color.Transparent)
-                            }
                             .testTag(if (isLight) "hex_pick_light" else "hex_pick_dark"),
-                        contentAlignment = Alignment.Center
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
                             onClick = { editingLight = isLight },

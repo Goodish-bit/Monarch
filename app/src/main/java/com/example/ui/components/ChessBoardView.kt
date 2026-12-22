@@ -109,6 +109,13 @@ fun ChessBoardView(
     val threatSquares = remember(board, visualSettings.threatVision) {
         if (visualSettings.threatVision) computeThreatSquares(board) else emptySet()
     }
+    val heatMap = remember(board, visualSettings.showAttackHeatmap) {
+        if (visualSettings.showAttackHeatmap) computeSquareHeatMap(board) else emptyMap()
+    }
+    val resolvedLight = customLightSquare ?: theme.lightSquare
+    val resolvedDark = customDarkSquare ?: theme.darkSquare
+    val speedFactor = (visualSettings.animSpeedPct / 100f).coerceIn(0.5f, 1.5f)
+    val pieceScaleFactor = (visualSettings.pieceScalePct / 100f).coerceIn(0.8f, 1.1f)
 
     // Physical drag-and-drop & planning arrow transient states
     var dragFromSquare by remember { mutableStateOf<Square?>(null) }
@@ -158,14 +165,15 @@ fun ChessBoardView(
             slideProgress.snapTo(0f)
             impactProgress.snapTo(0f)
             val isSlowMateMove = isCheckmate && checkmateEffect == CheckmateEffect.SLOW_TIME
-            val slideDuration = if (isSlowMateMove) 1050 else 270
+            val baseSlide = if (isSlowMateMove) 1050 else 250
+            val slideDuration = (baseSlide * speedFactor).toInt().coerceIn(90, 1400)
             slideProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing)
             )
             impactProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = if (isSlowMateMove) 600 else 360, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = ((if (isSlowMateMove) 600 else 340) * speedFactor).toInt(), easing = FastOutSlowInEasing)
             )
         } else {
             slideProgress.snapTo(1f)
@@ -184,7 +192,20 @@ fun ChessBoardView(
         }
     }
 
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(visualSettings.boardCornerRadiusDp.dp)
+    val frameWidth = when (visualSettings.boardFrameStyle) {
+        com.example.chess.BoardFrameStyle.NONE -> 0.dp
+        com.example.chess.BoardFrameStyle.SUBTLE -> 1.5.dp
+        com.example.chess.BoardFrameStyle.TOURNAMENT -> 4.dp
+        com.example.chess.BoardFrameStyle.NEON_EDGE -> 2.5.dp
+    }
+    val frameColor = when {
+        isCheckmate -> checkmateEffect.accentColor.copy(alpha = 0.85f)
+        visualSettings.boardFrameStyle == com.example.chess.BoardFrameStyle.NEON_EDGE -> theme.accent
+        visualSettings.boardFrameStyle == com.example.chess.BoardFrameStyle.TOURNAMENT -> resolvedDark
+        visualSettings.boardFrameStyle == com.example.chess.BoardFrameStyle.NONE -> Color.Transparent
+        else -> tokens.borderTop
+    }
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -194,8 +215,8 @@ fun ChessBoardView(
             }
             .clip(shape)
             .border(
-                width = 1.5.dp,
-                color = if (isCheckmate) checkmateEffect.accentColor.copy(alpha = 0.78f) else tokens.borderTop,
+                width = frameWidth,
+                color = frameColor,
                 shape = shape
             )
             .testTag("chess_board")
@@ -238,7 +259,6 @@ fun ChessBoardView(
                                     dragCurrentOffset = startOffset
                                     dragHoverSquare = sq
                                     dragPiece = p
-                                    onSquareTap(sq)
                                 }
                             }
                         },
@@ -288,7 +308,7 @@ fun ChessBoardView(
                     val bc = if (flipped) 7 - vc else vc
                     val sq = Square(br, bc)
                     val isLight = (br + bc) % 2 == 0
-                    val baseColor = if (isLight) (customLightSquare ?: theme.lightSquare) else (customDarkSquare ?: theme.darkSquare)
+                    val baseColor = if (isLight) resolvedLight else resolvedDark
                     val topLeft = Offset(vc * cellSize, vr * cellSize)
 
                     drawRect(
@@ -296,6 +316,15 @@ fun ChessBoardView(
                         topLeft = topLeft,
                         size = Size(cellSize, cellSize)
                     )
+
+                    val heat = heatMap[sq] ?: 0
+                    if (heat != 0) {
+                        drawRect(
+                            color = if (heat > 0) Color(0xFF34D399).copy(alpha = 0.22f) else Color(0xFFF43F5E).copy(alpha = 0.22f),
+                            topLeft = topLeft,
+                            size = Size(cellSize, cellSize)
+                        )
+                    }
 
                     if (visualSettings.showLastMove && lastMove != null && (sq == lastMove.from || sq == lastMove.to)) {
                         drawRect(
@@ -402,7 +431,7 @@ fun ChessBoardView(
             // 1b. Optional subtle board surface texture (Wood Grain, Marble veins, Cyber Grid)
             drawBoardTexture(boardTexture, cellSize)
 
-            // 2. Crisp coordinate labels
+            // 2. Crisp coordinate labels (uses resolved custom colors for guaranteed contrast)
             if (visualSettings.showCoordinates) {
                 val textPaint = android.graphics.Paint().apply {
                     isAntiAlias = true
@@ -412,7 +441,7 @@ fun ChessBoardView(
                 for (i in 0..7) {
                     val br = if (flipped) 7 - i else i
                     val isLightRank = (br + (if (flipped) 7 else 0)) % 2 == 0
-                    textPaint.color = (if (isLightRank) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
+                    textPaint.color = (if (isLightRank) resolvedDark else resolvedLight).copy(alpha = 0.90f).toArgb()
                     drawContext.canvas.nativeCanvas.drawText(
                         (8 - br).toString(),
                         cellSize * 0.08f,
@@ -422,7 +451,7 @@ fun ChessBoardView(
 
                     val bc = if (flipped) 7 - i else i
                     val isLightFile = ((if (flipped) 0 else 7) + bc) % 2 == 0
-                    textPaint.color = (if (isLightFile) theme.darkSquare else theme.lightSquare).copy(alpha = 0.88f).toArgb()
+                    textPaint.color = (if (isLightFile) resolvedDark else resolvedLight).copy(alpha = 0.90f).toArgb()
                     drawContext.canvas.nativeCanvas.drawText(
                         ('a' + bc).toString(),
                         (i + 1) * cellSize - cellSize * 0.21f,
@@ -510,8 +539,11 @@ fun ChessBoardView(
                         continue
                     }
 
-                    translate(left = restOffset.x, top = restOffset.y) {
-                        drawChessPiece(piece, cellSize, pieceCustomization)
+                    val pivot = restOffset + Offset(cellSize * 0.5f, cellSize * 0.5f)
+                    scale(scale = pieceScaleFactor, pivot = pivot) {
+                        translate(left = restOffset.x, top = restOffset.y) {
+                            drawChessPiece(piece, cellSize, pieceCustomization)
+                        }
                     }
                 }
             }

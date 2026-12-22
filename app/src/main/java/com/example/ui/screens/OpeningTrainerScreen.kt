@@ -25,10 +25,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,7 +57,10 @@ import com.example.chess.CheckmateEffect
 import com.example.chess.ChessBoard
 import com.example.chess.ChessMove
 import com.example.chess.ChessOpening
+import com.example.chess.ChessPgnTools
 import com.example.chess.OpeningLibrary
+import com.example.chess.OpeningTrapsLibrary
+import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.Square
 import com.example.ui.components.ChessBoardView
@@ -80,6 +85,11 @@ fun OpeningTrainerScreen(
 ) {
     BackHandler { onBack() }
     val glass = LocalGlassTokens.current
+
+    var trapsMode by remember { mutableStateOf(false) }
+    var selectedTrap by remember { mutableStateOf(OpeningTrapsLibrary.TRAPS.first()) }
+    var trapStep by remember(selectedTrap) { mutableIntStateOf(0) }
+    val trapReplay = remember(selectedTrap) { ChessPgnTools.replayPgn(selectedTrap.moves.joinToString(" ")) }
 
     var selectedOpening by remember { mutableStateOf(OpeningLibrary.ALL.first()) }
     var board by remember(selectedOpening) { mutableStateOf(ChessBoard.fromFen(ChessBoard.STARTING_FEN)) }
@@ -109,12 +119,11 @@ fun OpeningTrainerScreen(
         restartKey++
     }
 
-    // Auto-play the opponent's theory move after a crisp beat
-    LaunchedEffect(selectedOpening, stepIndex, completed, restartKey) {
-        if (completed) return@LaunchedEffect
+    LaunchedEffect(trapsMode, selectedOpening, stepIndex, completed, restartKey) {
+        if (trapsMode || completed) return@LaunchedEffect
         val step = selectedOpening.steps.getOrNull(stepIndex) ?: return@LaunchedEffect
         if (board.sideToMove != selectedOpening.playerColor) {
-            delay(460L)
+            delay(440L)
             val parsed = ChessMove.parseUci(step.uci) ?: return@LaunchedEffect
             val move = board.findLegalMove(parsed.first.first, parsed.first.second, parsed.second) ?: return@LaunchedEffect
             board = board.applyUnchecked(move)
@@ -137,9 +146,8 @@ fun OpeningTrainerScreen(
     }
 
     fun handleTap(square: Square) {
-        if (completed || board.sideToMove != selectedOpening.playerColor) return
+        if (trapsMode || completed || board.sideToMove != selectedOpening.playerColor) return
         val expectedStep = selectedOpening.steps.getOrNull(stepIndex) ?: return
-
         val sel = selectedSquare
         if (sel != null) {
             val match = legalMoves.firstOrNull { it.to == square }
@@ -165,7 +173,7 @@ fun OpeningTrainerScreen(
                     }
                 } else {
                     wrongFlash = true
-                    feedback = "Off theory — try the opening move! Tap Hint if you need a nudge."
+                    feedback = "Off theory — tap Hint if you need a nudge."
                     selectedSquare = null
                     legalMoves = emptyList()
                     onWrongSound()
@@ -173,7 +181,6 @@ fun OpeningTrainerScreen(
                 return
             }
         }
-
         val piece = board.get(square)
         if (piece != null && piece.color == board.sideToMove) {
             selectedSquare = square
@@ -186,18 +193,13 @@ fun OpeningTrainerScreen(
 
     LiquidAuroraBackground {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxSize(),
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
                     Row(
@@ -210,143 +212,158 @@ fun OpeningTrainerScreen(
                                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                             }
                             Column {
-                                Text("Opening Trainer", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                                Text("Learn iconic lines move by move", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                                Text("Openings & Traps", style = MaterialTheme.typography.headlineMedium)
+                                Text("Drill lines or inspect deadly opening traps", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
                             }
                         }
-                        GlassBadge(text = selectedOpening.eco, color = MaterialTheme.colorScheme.primary)
+                        if (!trapsMode) GlassBadge(text = selectedOpening.eco, color = MaterialTheme.colorScheme.primary)
                     }
                 }
 
-                // Opening selector pills
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(OpeningLibrary.ALL) { op ->
-                            val active = op.id == selectedOpening.id
-                            val shape = RoundedCornerShape(12.dp)
-                            Column(
-                                modifier = Modifier
-                                    .clip(shape)
-                                    .background(
-                                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                        else MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                    .border(
-                                        width = if (active) 1.5.dp else 1.dp,
-                                        color = if (active) MaterialTheme.colorScheme.primary else glass.borderTop,
-                                        shape = shape
-                                    )
-                                    .clickable { resetOpening(op) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                                    .testTag("opening_pill_${op.id}")
-                            ) {
-                                Text(
-                                    text = op.name,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${op.playerColor.name.lowercase().replaceFirstChar { it.uppercase() }} · ${op.steps.size} plies",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = glass.subtleText
-                                )
-                            }
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !trapsMode, onClick = { trapsMode = false }, label = { Text("Main Lines") })
+                        FilterChip(selected = trapsMode, onClick = { trapsMode = true }, label = { Text("Opening Traps (${OpeningTrapsLibrary.TRAPS.size})") })
                     }
                 }
 
-                // Progress bar
-                item {
-                    val progress = if (selectedOpening.steps.isEmpty()) 0f else stepIndex.toFloat() / selectedOpening.steps.size
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = selectedOpening.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "$stepIndex / ${selectedOpening.steps.size}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                if (!trapsMode) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(OpeningLibrary.ALL) { op ->
+                                val active = op.id == selectedOpening.id
+                                Column(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(if (active) 1.5.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else glass.borderTop, RoundedCornerShape(12.dp))
+                                        .clickable { resetOpening(op) }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .testTag("opening_pill_${op.id}")
+                                ) {
+                                    Text(op.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                    Text("${op.playerColor.name.lowercase().replaceFirstChar { it.uppercase() }} · ${op.steps.size} plies", style = MaterialTheme.typography.labelSmall, color = glass.subtleText)
+                                }
+                            }
                         }
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                    }
+
+                    item {
+                        val progress = if (selectedOpening.steps.isEmpty()) 0f else stepIndex.toFloat() / selectedOpening.steps.size
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(selectedOpening.name, style = MaterialTheme.typography.titleMedium)
+                                Text("$stepIndex / ${selectedOpening.steps.size}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily), color = MaterialTheme.colorScheme.primary)
+                            }
+                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)))
+                        }
+                    }
+
+                    item {
+                        ChessBoardView(
+                            board = board,
+                            theme = boardTheme,
+                            pieceCustomization = pieceCustomization,
+                            checkmateEffect = checkmateEffect,
+                            captureEffect = captureEffect,
+                            selectedSquare = selectedSquare,
+                            legalMoves = legalMoves,
+                            lastMove = lastMove,
+                            hintMoveArrow = hintArrow,
+                            flipped = selectedOpening.playerColor == PieceColor.BLACK,
+                            interactive = !completed && board.sideToMove == selectedOpening.playerColor,
+                            onSquareTap = ::handleTap,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                }
 
-                // Interactive Board
-                item {
-                    ChessBoardView(
-                        board = board,
-                        theme = boardTheme,
-                        pieceCustomization = pieceCustomization,
-                        checkmateEffect = checkmateEffect,
-                        captureEffect = captureEffect,
-                        selectedSquare = selectedSquare,
-                        legalMoves = legalMoves,
-                        lastMove = lastMove,
-                        hintMoveArrow = hintArrow,
-                        flipped = selectedOpening.playerColor == com.example.chess.PieceColor.BLACK,
-                        interactive = !completed && board.sideToMove == selectedOpening.playerColor,
-                        onSquareTap = ::handleTap,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Coaching note / completion card
-                item {
-                    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (completed) {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Text("Line Mastered!", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                } else {
-                                    val turnLabel = if (board.sideToMove == selectedOpening.playerColor) "Your Move" else "Opponent Reply…"
-                                    GlassBadge(
-                                        text = turnLabel.uppercase(),
-                                        color = if (wrongFlash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
-                                    )
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (completed) {
+                                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Text("Line Mastered!", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        val turnLabel = if (board.sideToMove == selectedOpening.playerColor) "Your Move" else "Opponent Reply…"
+                                        GlassBadge(text = turnLabel.uppercase(), color = if (wrongFlash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
+                                    }
+                                }
+                                Text(
+                                    text = if (completed) "Great work! Line mastered." else feedback,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (wrongFlash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val step = selectedOpening.steps.getOrNull(stepIndex) ?: return@OutlinedButton
+                                            val parsed = ChessMove.parseUci(step.uci) ?: return@OutlinedButton
+                                            hintArrow = board.findLegalMove(parsed.first.first, parsed.first.second, parsed.second)
+                                        },
+                                        enabled = !completed && board.sideToMove == selectedOpening.playerColor,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Lightbulb, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Hint")
+                                    }
+                                    Button(
+                                        onClick = { resetOpening(selectedOpening) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(if (completed) "Drill Again" else "Restart")
+                                    }
                                 }
                             }
-                            Text(
-                                text = if (completed) "Great work! Black Hole finisher unlocked if it wasn't already." else feedback,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (wrongFlash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val step = selectedOpening.steps.getOrNull(stepIndex) ?: return@OutlinedButton
-                                        val parsed = ChessMove.parseUci(step.uci) ?: return@OutlinedButton
-                                        hintArrow = board.findLegalMove(parsed.first.first, parsed.first.second, parsed.second)
-                                    },
-                                    enabled = !completed && board.sideToMove == selectedOpening.playerColor,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Lightbulb, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Hint")
-                                }
-                                Button(
-                                    onClick = { resetOpening(selectedOpening) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (completed) "Drill Again" else "Restart")
+                        }
+                    }
+                } else {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(OpeningTrapsLibrary.TRAPS) { trap ->
+                                FilterChip(selected = trap.id == selectedTrap.id, onClick = { selectedTrap = trap }, label = { Text("${trap.name} (${trap.side})") })
+                            }
+                        }
+                    }
+                    item {
+                        val snaps = trapReplay.first
+                        val mvList = trapReplay.second
+                        val snap = snaps.getOrElse(trapStep) { snaps.last() }
+                        val mv = if (trapStep > 0) mvList.getOrNull(trapStep - 1)?.first else null
+                        ChessBoardView(
+                            board = snap,
+                            theme = boardTheme,
+                            pieceCustomization = pieceCustomization,
+                            selectedSquare = null,
+                            legalMoves = emptyList(),
+                            lastMove = mv,
+                            flipped = selectedTrap.side == "Black",
+                            interactive = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    item {
+                        val maxStep = trapReplay.first.lastIndex
+                        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(selectedTrap.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(selectedTrap.lesson, style = MaterialTheme.typography.bodyMedium, color = glass.subtleText)
+                                Text(selectedTrap.moves.joinToString(" "), style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily))
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(onClick = { if (trapStep > 0) trapStep-- }, enabled = trapStep > 0, modifier = Modifier.height(48.dp)) {
+                                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous trap move")
+                                    }
+                                    Text("$trapStep / $maxStep", style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily))
+                                    Button(onClick = { if (trapStep < maxStep) { trapStep++; onMoveSound(false) } }, enabled = trapStep < maxStep, modifier = Modifier.height(48.dp)) {
+                                        Text("Next Move")
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                                    }
                                 }
                             }
                         }
