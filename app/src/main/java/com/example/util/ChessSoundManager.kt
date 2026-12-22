@@ -10,6 +10,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import com.example.chess.CheckmateEffect
+import com.example.chess.PromotionEffect
 import com.example.chess.SoundPack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -176,17 +177,39 @@ class ChessSoundManager {
         )
     }
 
-    fun playPromotion() {
+    fun playPromotion(effect: PromotionEffect = PromotionEffect.ASCENSION_HALO) {
         if (hapticsEnabled) vibrate(longArrayOf(0, 18, 30, 26), intArrayOf(0, 150, 0, 210))
         if (voiceCalloutsEnabled) speakCallout("Promotion")
         if (!enabled) return
-        playToneSequence(
-            listOf(
-                Tone(523.25, 60, 0.24, 587.33),
-                Tone(659.25, 70, 0.26, 783.99),
-                Tone(1046.5, 140, 0.28, 1046.5)
+        val tones = when (effect) {
+            PromotionEffect.ASCENSION_HALO -> listOf(
+                Tone(523.25, 65, 0.24, 587.33),
+                Tone(659.25, 75, 0.26, 783.99),
+                Tone(1046.5, 160, 0.30, 1046.5)
             )
-        )
+            PromotionEffect.STARBURST_NOVA -> listOf(
+                Tone(783.99, 55, 0.24, 1174.66),
+                Tone(1174.66, 65, 0.26, 1567.98),
+                Tone(2093.0, 150, 0.24, 1760.0)
+            )
+            PromotionEffect.ROYAL_CROWNING -> listOf(
+                Tone(392.0, 70, 0.28, 392.0),
+                Tone(523.25, 75, 0.28, 523.25),
+                Tone(659.25, 75, 0.28, 659.25),
+                Tone(783.99, 180, 0.32, 783.99)
+            )
+            PromotionEffect.PHOENIX_RISE -> listOf(
+                Tone(260.0, 80, 0.28, 520.0, noiseMix = 0.24),
+                Tone(520.0, 90, 0.30, 880.0, noiseMix = 0.16),
+                Tone(880.0, 150, 0.28, 1318.5)
+            )
+            PromotionEffect.CRYSTAL_BLOOM -> listOf(
+                Tone(1046.5, 60, 0.22, 1318.5),
+                Tone(1318.5, 65, 0.24, 1567.98),
+                Tone(1975.53, 170, 0.24, 2093.0)
+            )
+        }
+        playToneSequence(tones)
     }
 
     fun playLowTimePulse() {

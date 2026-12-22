@@ -462,6 +462,23 @@ enum class CaptureEffect(
     }
 }
 
+enum class PromotionEffect(
+    val displayName: String,
+    val accentColor: Color,
+    val subtitle: String
+) {
+    ASCENSION_HALO("Ascension", Color(0xFFFBBF24), "Golden light pillar & halo rings"),
+    STARBURST_NOVA("Starburst", Color(0xFF38BDF8), "Radiant 8-point flare & sparks"),
+    ROYAL_CROWNING("Royal Crown", Color(0xFFA78BFA), "Descending crown & confetti"),
+    PHOENIX_RISE("Phoenix", Color(0xFFFB923C), "Fiery wings & rising embers"),
+    CRYSTAL_BLOOM("Prism Bloom", Color(0xFF34D399), "Spinning emerald crystal petals");
+
+    companion object {
+        fun fromNameSafe(name: String): PromotionEffect =
+            entries.firstOrNull { it.name == name } ?: ASCENSION_HALO
+    }
+}
+
 enum class TimeControl(val label: String, val initialMs: Long, val incrementMs: Long) {
     BULLET_1_0("1+0 Bullet", 60_000L, 0L),
     BLITZ_3_2("3+2 Blitz", 180_000L, 2_000L),

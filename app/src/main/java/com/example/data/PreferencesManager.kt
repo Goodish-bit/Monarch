@@ -12,6 +12,7 @@ import com.example.chess.BoardTheme
 import com.example.chess.BoardVisualSettings
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
+import com.example.chess.PromotionEffect
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
@@ -34,6 +35,7 @@ data class LocalPrefs(
     val pieceCustomization: PieceCustomization = PieceCustomization(),
     val checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     val captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    val promotionEffect: PromotionEffect = PromotionEffect.ASCENSION_HALO,
     val soundPack: SoundPack = SoundPack.WOOD,
     val atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     val boardTexture: BoardTexture = BoardTexture.NONE,
@@ -90,6 +92,7 @@ class PreferencesManager(private val context: Context) {
     private val keyDarkPieceTint = stringPreferencesKey("dark_piece_tint")
     private val keyCheckmateEffect = stringPreferencesKey("checkmate_effect")
     private val keyCaptureEffect = stringPreferencesKey("capture_effect")
+    private val keyPromotionEffect = stringPreferencesKey("promotion_effect")
     private val keySoundPack = stringPreferencesKey("sound_pack")
     private val keyAtmosphere = stringPreferencesKey("board_atmosphere")
     private val keyBoardTexture = stringPreferencesKey("board_texture")
@@ -178,6 +181,7 @@ class PreferencesManager(private val context: Context) {
             ),
             checkmateEffect = CheckmateEffect.fromNameSafe(prefs[keyCheckmateEffect] ?: CheckmateEffect.SLOW_TIME.name),
             captureEffect = CaptureEffect.fromNameSafe(prefs[keyCaptureEffect] ?: CaptureEffect.SPARKS.name),
+            promotionEffect = PromotionEffect.fromNameSafe(prefs[keyPromotionEffect] ?: PromotionEffect.ASCENSION_HALO.name),
             soundPack = SoundPack.fromNameSafe(prefs[keySoundPack] ?: SoundPack.WOOD.name),
             atmosphere = BoardAtmosphere.fromNameSafe(prefs[keyAtmosphere] ?: BoardAtmosphere.NONE.name),
             boardTexture = BoardTexture.fromNameSafe(prefs[keyBoardTexture] ?: BoardTexture.NONE.name),
@@ -190,7 +194,7 @@ class PreferencesManager(private val context: Context) {
                 blindfoldMode = prefs[keyBlindfold] ?: false,
                 threatVision = prefs[keyThreatVision] ?: false,
                 voiceCallouts = prefs[keyVoiceCallouts] ?: false,
-                autoQueen = prefs[keyAutoQueen] ?: true,
+                autoQueen = prefs[keyAutoQueen] ?: false,
                 confirmMove = prefs[keyConfirmMove] ?: false,
                 berserkDefault = prefs[keyBerserkDefault] ?: false,
                 autoFlipPassPlay = prefs[keyAutoFlipPassPlay] ?: false,
@@ -263,6 +267,7 @@ class PreferencesManager(private val context: Context) {
         darkPieceTint: PieceTint? = null,
         checkmateEffect: CheckmateEffect? = null,
         captureEffect: CaptureEffect? = null,
+        promotionEffect: PromotionEffect? = null,
         soundPack: SoundPack? = null,
         atmosphere: BoardAtmosphere? = null,
         boardTexture: BoardTexture? = null,
@@ -302,6 +307,7 @@ class PreferencesManager(private val context: Context) {
             darkPieceTint?.let { prefs[keyDarkPieceTint] = it.name }
             checkmateEffect?.let { prefs[keyCheckmateEffect] = it.name }
             captureEffect?.let { prefs[keyCaptureEffect] = it.name }
+            promotionEffect?.let { prefs[keyPromotionEffect] = it.name }
             soundPack?.let { prefs[keySoundPack] = it.name }
             atmosphere?.let { prefs[keyAtmosphere] = it.name }
             boardTexture?.let { prefs[keyBoardTexture] = it.name }

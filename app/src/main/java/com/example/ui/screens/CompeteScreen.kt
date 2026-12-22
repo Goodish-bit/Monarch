@@ -118,6 +118,7 @@ fun CompeteScreen(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: com.example.chess.CaptureEffect = com.example.chess.CaptureEffect.SPARKS,
+    promotionEffect: com.example.chess.PromotionEffect = com.example.chess.PromotionEffect.ASCENSION_HALO,
     soundPack: SoundPack = SoundPack.WOOD,
     atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     boardTexture: BoardTexture = BoardTexture.NONE,
@@ -143,12 +144,14 @@ fun CompeteScreen(
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onSelectCaptureEffect: (com.example.chess.CaptureEffect) -> Unit = {},
+    onSelectPromotionEffect: (com.example.chess.PromotionEffect) -> Unit = {},
     onSelectSoundPack: (SoundPack) -> Unit = {},
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onSelectProfileFrame: (ProfileFrame) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
+    onPreviewPromotionSound: (com.example.chess.PromotionEffect) -> Unit = {},
     onSetSound: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
@@ -333,6 +336,7 @@ fun CompeteScreen(
                 pieceCustomization = pieceCustomization,
                 selectedEffect = checkmateEffect,
                 captureEffect = captureEffect,
+                promotionEffect = promotionEffect,
                 soundPack = soundPack,
                 atmosphere = atmosphere,
                 boardTexture = boardTexture,
@@ -340,6 +344,7 @@ fun CompeteScreen(
                 unlockStats = unlockStats,
                 onSelectEffect = onSelectCheckmateEffect,
                 onSelectCaptureEffect = onSelectCaptureEffect,
+                onSelectPromotionEffect = onSelectPromotionEffect,
                 onSelectSoundPack = onSelectSoundPack,
                 onSelectAtmosphere = onSelectAtmosphere,
                 onSelectBoardTexture = onSelectBoardTexture,
@@ -348,7 +353,8 @@ fun CompeteScreen(
                 pieceGlowAuras = pieceGlowAuras,
                 onToggleMoveTrails = onToggleMoveTrails,
                 onTogglePieceGlows = onTogglePieceGlows,
-                onPreviewSound = onPreviewCheckmateSound
+                onPreviewSound = onPreviewCheckmateSound,
+                onPreviewPromotionSound = onPreviewPromotionSound
             )
         }
 

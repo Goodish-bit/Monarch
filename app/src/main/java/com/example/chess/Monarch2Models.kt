@@ -119,7 +119,7 @@ data class BoardVisualSettings(
     val blindfoldMode: Boolean = false,
     val threatVision: Boolean = false,
     val voiceCallouts: Boolean = false,
-    val autoQueen: Boolean = true,
+    val autoQueen: Boolean = false,
     val confirmMove: Boolean = false,
     val berserkDefault: Boolean = false,
     val autoFlipPassPlay: Boolean = false,

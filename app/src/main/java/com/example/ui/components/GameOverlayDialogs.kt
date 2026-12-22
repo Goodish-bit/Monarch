@@ -87,7 +87,7 @@ fun PromotionPickerDialog(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Promote Pawn", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text("Choose Promotion Piece", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     PieceType.QUEEN to "Queen",
@@ -107,15 +107,15 @@ fun PromotionPickerDialog(
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { onSelect(type) }
-                            .padding(vertical = 12.dp)
+                            .padding(vertical = 12.dp, horizontal = 4.dp)
                             .testTag("promote_${label.lowercase()}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Canvas(modifier = Modifier.size(46.dp)) {
+                        Canvas(modifier = Modifier.size(48.dp)) {
                             drawChessPiece(Piece(type, promotingColor), size.minDimension, pieceCustomization)
                         }
-                        Text(label, style = MaterialTheme.typography.labelSmall)
+                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
             }

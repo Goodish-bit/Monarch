@@ -94,6 +94,7 @@ import com.example.chess.PiecePreset
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
 import com.example.chess.PieceType
+import com.example.chess.PromotionEffect
 import com.example.chess.SoundPack
 import com.example.chess.Square
 import com.example.chess.UnlockStats
@@ -128,6 +129,7 @@ fun GameScreen(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    promotionEffect: PromotionEffect = PromotionEffect.ASCENSION_HALO,
     soundPack: SoundPack = SoundPack.WOOD,
     atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     boardTexture: BoardTexture = BoardTexture.NONE,
@@ -162,11 +164,13 @@ fun GameScreen(
     onSelectDarkTint: (PieceTint) -> Unit = {},
     onSelectCheckmateEffect: (CheckmateEffect) -> Unit = {},
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectPromotionEffect: (PromotionEffect) -> Unit = {},
     onSelectSoundPack: (SoundPack) -> Unit = {},
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
     onUpdateVisualSettings: ((BoardVisualSettings) -> BoardVisualSettings) -> Unit = {},
     onPreviewCheckmateSound: (CheckmateEffect) -> Unit = {},
+    onPreviewPromotionSound: (PromotionEffect) -> Unit = {},
     onRematch: () -> Unit,
     onAnalyze: () -> Unit,
     onBack: () -> Unit,
@@ -419,6 +423,7 @@ fun GameScreen(
                         pieceCustomization = pieceCustomization,
                         checkmateEffect = checkmateEffect,
                         captureEffect = captureEffect,
+                        promotionEffect = promotionEffect,
                         atmosphere = atmosphere,
                         boardTexture = boardTexture,
                         visualSettings = visualSettings,
@@ -658,6 +663,7 @@ fun GameScreen(
                     pieceCustomization = pieceCustomization,
                     selectedEffect = checkmateEffect,
                     captureEffect = captureEffect,
+                    promotionEffect = promotionEffect,
                     soundPack = soundPack,
                     atmosphere = atmosphere,
                     boardTexture = boardTexture,
@@ -665,12 +671,14 @@ fun GameScreen(
                     unlockStats = unlockStats,
                     onSelectEffect = onSelectCheckmateEffect,
                     onSelectCaptureEffect = onSelectCaptureEffect,
+                    onSelectPromotionEffect = onSelectPromotionEffect,
                     onSelectSoundPack = onSelectSoundPack,
                     onSelectAtmosphere = onSelectAtmosphere,
                     onSelectBoardTexture = onSelectBoardTexture,
                     onUpdateVisualSettings = onUpdateVisualSettings,
                     showExtendedControls = true,
-                    onPreviewSound = onPreviewCheckmateSound
+                    onPreviewSound = onPreviewCheckmateSound,
+                    onPreviewPromotionSound = onPreviewPromotionSound
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }

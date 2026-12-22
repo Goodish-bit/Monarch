@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -81,6 +82,7 @@ import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceType
+import com.example.chess.PromotionEffect
 import com.example.chess.SoundPack
 import com.example.chess.UnlockStats
 import com.example.ui.theme.LocalGlassTokens
@@ -111,6 +113,7 @@ fun CheckmateEffectCustomizerContent(
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    promotionEffect: PromotionEffect = PromotionEffect.ASCENSION_HALO,
     soundPack: SoundPack = SoundPack.WOOD,
     atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     boardTexture: BoardTexture = BoardTexture.NONE,
@@ -118,6 +121,7 @@ fun CheckmateEffectCustomizerContent(
     unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectPromotionEffect: (PromotionEffect) -> Unit = {},
     onSelectSoundPack: (SoundPack) -> Unit = {},
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
@@ -128,14 +132,17 @@ fun CheckmateEffectCustomizerContent(
     onToggleMoveTrails: (Boolean) -> Unit = {},
     onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
+    onPreviewPromotionSound: (PromotionEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
     var previewingEffect by remember(selectedEffect) { mutableStateOf(selectedEffect) }
     var replayKey by remember { mutableIntStateOf(0) }
     var captureReplayKey by remember { mutableIntStateOf(0) }
+    var promotionReplayKey by remember { mutableIntStateOf(0) }
     val previewProgress = remember { Animatable(0f) }
     val captureProgress = remember { Animatable(1f) }
+    val promotionProgress = remember { Animatable(1f) }
 
     val isPreviewUnlocked = previewingEffect.isUnlocked(unlockStats)
 
@@ -164,6 +171,16 @@ fun CheckmateEffectCustomizerContent(
             captureProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    LaunchedEffect(promotionEffect, promotionReplayKey) {
+        if (promotionReplayKey > 0) {
+            promotionProgress.snapTo(0f)
+            promotionProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 860, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -216,7 +233,17 @@ fun CheckmateEffectCustomizerContent(
                     }
                 }
 
-                if (captureProgress.value < 0.99f) {
+                if (promotionProgress.value < 0.99f) {
+                    translate(left = topLeft.x, top = topLeft.y) {
+                        drawChessPiece(Piece(PieceType.QUEEN, PieceColor.WHITE), cellSize, pieceCustomization)
+                    }
+                    drawPromotionEffect(
+                        effect = promotionEffect,
+                        center = center,
+                        cellSize = cellSize,
+                        progress = promotionProgress.value
+                    )
+                } else if (captureProgress.value < 0.99f) {
                     drawCaptureEffect(
                         effect = captureEffect,
                         center = center,
@@ -402,6 +429,53 @@ fun CheckmateEffectCustomizerContent(
                         }
                         .padding(horizontal = 12.dp)
                         .testTag("capture_effect_${fx.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = fx.displayName,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (active) fx.accentColor else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    if (active) {
+                        Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = fx.accentColor, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+        }
+
+        // Promotion FX selector row (5 effects)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = "PROMOTION FX",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = tokens.subtleText
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(PromotionEffect.entries) { fx ->
+                val active = fx == promotionEffect
+                val chipShape = RoundedCornerShape(10.dp)
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(chipShape)
+                        .background(
+                            if (active) fx.accentColor.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .border(
+                            width = if (active) 1.5.dp else 1.dp,
+                            color = if (active) fx.accentColor else tokens.borderTop,
+                            shape = chipShape
+                        )
+                        .clickable {
+                            onSelectPromotionEffect(fx)
+                            promotionReplayKey++
+                            onPreviewPromotionSound(fx)
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag("promotion_effect_${fx.name.lowercase()}"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -646,6 +720,7 @@ fun CheckmateEffectCustomizerCard(
     pieceCustomization: PieceCustomization,
     selectedEffect: CheckmateEffect,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    promotionEffect: PromotionEffect = PromotionEffect.ASCENSION_HALO,
     soundPack: SoundPack = SoundPack.WOOD,
     atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     boardTexture: BoardTexture = BoardTexture.NONE,
@@ -653,6 +728,7 @@ fun CheckmateEffectCustomizerCard(
     unlockStats: UnlockStats = UnlockStats(),
     onSelectEffect: (CheckmateEffect) -> Unit,
     onSelectCaptureEffect: (CaptureEffect) -> Unit = {},
+    onSelectPromotionEffect: (PromotionEffect) -> Unit = {},
     onSelectSoundPack: (SoundPack) -> Unit = {},
     onSelectAtmosphere: (BoardAtmosphere) -> Unit = {},
     onSelectBoardTexture: (BoardTexture) -> Unit = {},
@@ -662,6 +738,7 @@ fun CheckmateEffectCustomizerCard(
     onToggleMoveTrails: (Boolean) -> Unit = {},
     onTogglePieceGlows: (Boolean) -> Unit = {},
     onPreviewSound: (CheckmateEffect) -> Unit = {},
+    onPreviewPromotionSound: (PromotionEffect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     GlassCard(modifier = modifier.fillMaxWidth()) {
@@ -676,7 +753,7 @@ fun CheckmateEffectCustomizerCard(
                 Column {
                     Text("Board FX & Sound Studio", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "16 finishers · 10 sound packs · 11 board textures",
+                        text = "16 finishers · 5 promotion FX · 10 sound packs",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )
@@ -687,6 +764,7 @@ fun CheckmateEffectCustomizerCard(
                 pieceCustomization = pieceCustomization,
                 selectedEffect = selectedEffect,
                 captureEffect = captureEffect,
+                promotionEffect = promotionEffect,
                 soundPack = soundPack,
                 atmosphere = atmosphere,
                 boardTexture = boardTexture,
@@ -694,6 +772,7 @@ fun CheckmateEffectCustomizerCard(
                 unlockStats = unlockStats,
                 onSelectEffect = onSelectEffect,
                 onSelectCaptureEffect = onSelectCaptureEffect,
+                onSelectPromotionEffect = onSelectPromotionEffect,
                 onSelectSoundPack = onSelectSoundPack,
                 onSelectAtmosphere = onSelectAtmosphere,
                 onSelectBoardTexture = onSelectBoardTexture,
@@ -703,7 +782,8 @@ fun CheckmateEffectCustomizerCard(
                 pieceGlowAuras = pieceGlowAuras,
                 onToggleMoveTrails = onToggleMoveTrails,
                 onTogglePieceGlows = onTogglePieceGlows,
-                onPreviewSound = onPreviewSound
+                onPreviewSound = onPreviewSound,
+                onPreviewPromotionSound = onPreviewPromotionSound
             )
         }
     }

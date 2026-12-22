@@ -242,6 +242,7 @@ private fun AuthenticatedMonarchApp(
     val pieceCustomization = localPrefs.pieceCustomization
     val checkmateEffect = localPrefs.checkmateEffect
     val captureEffect = localPrefs.captureEffect
+    val promotionEffect = localPrefs.promotionEffect
     val unlockStats = com.example.chess.UnlockStats(
         gamesPlayed = maxOf(localPrefs.localGamesPlayed, ((profile?.wins ?: 0) + (profile?.losses ?: 0) + (profile?.draws ?: 0)).toInt()),
         wins = maxOf(localPrefs.localWins, (profile?.wins ?: 0).toInt()),
@@ -444,6 +445,7 @@ private fun AuthenticatedMonarchApp(
                         pieceCustomization = pieceCustomization,
                         checkmateEffect = checkmateEffect,
                         captureEffect = captureEffect,
+                        promotionEffect = promotionEffect,
                         soundPack = localPrefs.soundPack,
                         atmosphere = localPrefs.atmosphere,
                         boardTexture = localPrefs.boardTexture,
@@ -478,11 +480,13 @@ private fun AuthenticatedMonarchApp(
                         onSelectDarkTint = viewModel::setDarkPieceTint,
                         onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                         onSelectCaptureEffect = viewModel::setCaptureEffect,
+                        onSelectPromotionEffect = viewModel::setPromotionEffect,
                         onSelectSoundPack = viewModel::setSoundPack,
                         onSelectAtmosphere = viewModel::setAtmosphere,
                         onSelectBoardTexture = viewModel::setBoardTexture,
                         onUpdateVisualSettings = viewModel::updateVisualSettings,
                         onPreviewCheckmateSound = viewModel::previewCheckmateSound,
+                        onPreviewPromotionSound = viewModel::previewPromotionSound,
                         onRematch = viewModel::rematchActiveGame,
                         onAnalyze = {
                             viewModel.openActiveGameInAnalysis()
@@ -647,6 +651,7 @@ private fun AuthenticatedMonarchApp(
                                                 pieceCustomization = pieceCustomization,
                                                 checkmateEffect = checkmateEffect,
                                                 captureEffect = captureEffect,
+                                                promotionEffect = promotionEffect,
                                                 soundPack = localPrefs.soundPack,
                                                 atmosphere = localPrefs.atmosphere,
                                                 boardTexture = localPrefs.boardTexture,
@@ -672,12 +677,14 @@ private fun AuthenticatedMonarchApp(
                                                 onSelectDarkTint = viewModel::setDarkPieceTint,
                                                 onSelectCheckmateEffect = viewModel::setCheckmateEffect,
                                                 onSelectCaptureEffect = viewModel::setCaptureEffect,
+                                                onSelectPromotionEffect = viewModel::setPromotionEffect,
                                                 onSelectSoundPack = viewModel::setSoundPack,
                                                 onSelectAtmosphere = viewModel::setAtmosphere,
                                                 onSelectBoardTexture = viewModel::setBoardTexture,
                                                 onSelectProfileFrame = viewModel::setProfileFrame,
                                                 onUpdateVisualSettings = viewModel::updateVisualSettings,
                                                 onPreviewCheckmateSound = viewModel::previewCheckmateSound,
+                                                onPreviewPromotionSound = viewModel::previewPromotionSound,
                                                 onSetSound = viewModel::setSoundEnabled,
                                                 onSetHaptics = viewModel::setHapticsEnabled,
                                                 onSetNotifications = viewModel::setNotificationsEnabled,

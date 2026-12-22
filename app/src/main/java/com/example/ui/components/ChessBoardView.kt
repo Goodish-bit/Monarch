@@ -53,6 +53,7 @@ import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.PieceStyle
+import com.example.chess.PromotionEffect
 import com.example.chess.Square
 import com.example.ui.theme.LocalGlassTokens
 import kotlin.math.PI
@@ -70,6 +71,7 @@ fun ChessBoardView(
     pieceCustomization: PieceCustomization = PieceCustomization(),
     checkmateEffect: CheckmateEffect = CheckmateEffect.SLOW_TIME,
     captureEffect: CaptureEffect = CaptureEffect.SPARKS,
+    promotionEffect: PromotionEffect = PromotionEffect.ASCENSION_HALO,
     atmosphere: BoardAtmosphere = BoardAtmosphere.NONE,
     boardTexture: BoardTexture = BoardTexture.NONE,
     visualSettings: BoardVisualSettings = BoardVisualSettings(),
@@ -173,10 +175,12 @@ fun ChessBoardView(
     // Lifted move animation; on SLOW_TIME checkmate, the winning move itself enters bullet-time!
     val slideProgress = remember { Animatable(1f) }
     val impactProgress = remember { Animatable(1f) }
-    LaunchedEffect(lastMove, isCheckmate, checkmateEffect) {
+    val promotionProgress = remember { Animatable(1f) }
+    LaunchedEffect(lastMove, isCheckmate, checkmateEffect, promotionEffect) {
         if (lastMove != null) {
             slideProgress.snapTo(0f)
             impactProgress.snapTo(0f)
+            if (lastMove.promotion != null && !isCheckmate) promotionProgress.snapTo(0f) else promotionProgress.snapTo(1f)
             val isSlowMateMove = isCheckmate && checkmateEffect == CheckmateEffect.SLOW_TIME
             val baseSlide = if (isSlowMateMove) 1050 else 250
             val slideDuration = (baseSlide * speedFactor).toInt().coerceIn(90, 1400)
@@ -184,13 +188,21 @@ fun ChessBoardView(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = slideDuration, easing = FastOutSlowInEasing)
             )
-            impactProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = ((if (isSlowMateMove) 600 else 340) * speedFactor).toInt(), easing = FastOutSlowInEasing)
-            )
+            if (lastMove.promotion != null && !isCheckmate) {
+                promotionProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = (860 * speedFactor).toInt().coerceIn(360, 1200), easing = FastOutSlowInEasing)
+                )
+            } else {
+                impactProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = ((if (isSlowMateMove) 600 else 340) * speedFactor).toInt(), easing = FastOutSlowInEasing)
+                )
+            }
         } else {
             slideProgress.snapTo(1f)
             impactProgress.snapTo(1f)
+            promotionProgress.snapTo(1f)
         }
     }
 
@@ -623,28 +635,37 @@ fun ChessBoardView(
                 )
             }
 
-            // Landing ripple / capture sparks on regular moves
-            if (lastMove != null && impactProgress.value < 0.99f && !isCheckmate) {
-                val ip = impactProgress.value
+            // Landing ripple / capture sparks / promotion effect
+            if (lastMove != null && !isCheckmate) {
                 val vr = if (flipped) 7 - lastMove.to.row else lastMove.to.row
                 val vc = if (flipped) 7 - lastMove.to.col else lastMove.to.col
                 val center = Offset((vc + 0.5f) * cellSize, (vr + 0.5f) * cellSize)
-                val fade = (1f - ip).coerceIn(0f, 1f)
-                if (lastMove.isCapture) {
-                    drawCaptureEffect(
-                        effect = captureEffect,
+                if (lastMove.promotion != null && promotionProgress.value < 0.99f) {
+                    drawPromotionEffect(
+                        effect = promotionEffect,
                         center = center,
                         cellSize = cellSize,
-                        progress = ip,
-                        accentFallback = theme.accent
+                        progress = promotionProgress.value
                     )
-                } else {
-                    drawCircle(
-                        color = theme.accent.copy(alpha = 0.45f * fade),
-                        radius = cellSize * (0.22f + 0.30f * ip),
-                        center = center,
-                        style = Stroke(width = 3f * fade)
-                    )
+                } else if (impactProgress.value < 0.99f) {
+                    val ip = impactProgress.value
+                    val fade = (1f - ip).coerceIn(0f, 1f)
+                    if (lastMove.isCapture) {
+                        drawCaptureEffect(
+                            effect = captureEffect,
+                            center = center,
+                            cellSize = cellSize,
+                            progress = ip,
+                            accentFallback = theme.accent
+                        )
+                    } else {
+                        drawCircle(
+                            color = theme.accent.copy(alpha = 0.45f * fade),
+                            radius = cellSize * (0.22f + 0.30f * ip),
+                            center = center,
+                            style = Stroke(width = 3f * fade)
+                        )
+                    }
                 }
             }
 

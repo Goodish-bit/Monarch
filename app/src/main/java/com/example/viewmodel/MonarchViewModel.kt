@@ -14,6 +14,7 @@ import com.example.chess.BoardVisualSettings
 import com.example.chess.BotStyle
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
+import com.example.chess.PromotionEffect
 import com.example.chess.ChessAiEngine
 import com.example.chess.ChessBoard
 import com.example.chess.ChessBot
@@ -280,7 +281,9 @@ class MonarchViewModel(
 
     fun setCheckmateEffect(effect: CheckmateEffect) { viewModelScope.launch { preferencesManager.save(checkmateEffect = effect) } }
     fun setCaptureEffect(effect: CaptureEffect) { viewModelScope.launch { preferencesManager.save(captureEffect = effect) } }
+    fun setPromotionEffect(effect: PromotionEffect) { viewModelScope.launch { preferencesManager.save(promotionEffect = effect) } }
     fun previewCheckmateSound(effect: CheckmateEffect) { soundManager.playCheckmateEffect(effect) }
+    fun previewPromotionSound(effect: PromotionEffect) { soundManager.playPromotion(effect) }
 
     fun setSoundPack(pack: SoundPack) {
         soundManager.soundPack = pack
@@ -1251,8 +1254,8 @@ class MonarchViewModel(
     private fun playSoundForMove(move: ChessMove, status: GameStatus) {
         when {
             status == GameStatus.CHECKMATE_WHITE_WINS || status == GameStatus.CHECKMATE_BLACK_WINS -> Unit
+            move.promotion != null -> soundManager.playPromotion(localPrefs.value.promotionEffect)
             status == GameStatus.CHECK -> soundManager.playCheck()
-            move.promotion != null -> soundManager.playPromotion()
             move.isCastlingKingside || move.isCastlingQueenside -> soundManager.playCastle()
             move.isCapture -> soundManager.playCapture()
             else -> soundManager.playMove()
