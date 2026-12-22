@@ -44,8 +44,15 @@ import com.example.chess.PieceCustomization
 import com.example.chess.PiecePreset
 import com.example.chess.PieceStyle
 import com.example.chess.PieceTint
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import com.example.chess.PieceType
 import com.example.ui.theme.LocalGlassTokens
+import kotlin.math.PI
 
 private val PREVIEW_TYPES = listOf(
     PieceType.KING,
@@ -69,6 +76,13 @@ fun PieceCustomizerContent(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
+    val alienTransition = rememberInfiniteTransition(label = "alienPreviewLife")
+    val alienPhase by alienTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+        label = "alienPreviewPhase"
+    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -106,7 +120,8 @@ fun PieceCustomizerContent(
                             drawChessPiece(
                                 piece = Piece(PREVIEW_TYPES[col], color),
                                 s = pieceSize,
-                                customization = customization
+                                customization = customization,
+                                animPhase = if (customization.style == PieceStyle.WITTY_ALIEN) alienPhase else 0f
                             )
                         }
                     }
@@ -150,7 +165,8 @@ fun PieceCustomizerContent(
                             drawChessPiece(
                                 piece = Piece(PieceType.KING, PieceColor.WHITE),
                                 s = size.minDimension,
-                                customization = PieceCustomization(preset.style, preset.lightTint, preset.darkTint)
+                                customization = PieceCustomization(preset.style, preset.lightTint, preset.darkTint),
+                                animPhase = if (preset.style == PieceStyle.WITTY_ALIEN) alienPhase else 0f
                             )
                         }
                         Text(
@@ -213,7 +229,12 @@ fun PieceCustomizerContent(
                                 val types = listOf(PieceType.PAWN, PieceType.ROOK, PieceType.KING)
                                 types.forEachIndexed { idx, t ->
                                     translate(left = idx * cell + (cell - ps) / 2f, top = (size.height - ps) / 2f) {
-                                        drawChessPiece(Piece(t, PieceColor.WHITE), ps, previewCustom)
+                                        drawChessPiece(
+                                            piece = Piece(t, PieceColor.WHITE),
+                                            s = ps,
+                                            customization = previewCustom,
+                                            animPhase = if (style == PieceStyle.WITTY_ALIEN) alienPhase else 0f
+                                        )
                                     }
                                 }
                             }

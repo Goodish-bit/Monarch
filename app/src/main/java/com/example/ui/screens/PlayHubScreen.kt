@@ -54,7 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
 import com.example.chess.AiDifficulty
 import com.example.chess.ChessBot
 import com.example.chess.ChessVariant
@@ -167,10 +169,10 @@ fun PlayHubScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("New Match", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 text = "${selectedTime.label} · ${selectedDifficulty.title} (${selectedDifficulty.rating}) · ${selectedVariant.displayName}",
@@ -178,10 +180,18 @@ fun PlayHubScreen(
                                 color = glass.subtleText
                             )
                         }
-                        TextButton(onClick = { showAdvancedSetup = !showAdvancedSetup }) {
+                        TextButton(
+                            onClick = { showAdvancedSetup = !showAdvancedSetup },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Icon(Icons.Outlined.Tune, contentDescription = "Match options", modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (showAdvancedSetup) "Hide" else "Options")
+                            Text(
+                                text = if (showAdvancedSetup) "Hide" else "Options",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
 
@@ -206,20 +216,22 @@ fun PlayHubScreen(
                         OutlinedButton(
                             onClick = { showPassAndPlayDialog = true },
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("pass_and_play_button")
                         ) {
                             Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pass & Play", maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Pass & Play", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = onOpenDailyPuzzle,
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("daily_puzzle_shortcut")
                         ) {
                             Icon(Icons.Outlined.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Daily (${profile?.streak ?: 0})", maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Daily (${profile?.streak ?: 0})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
@@ -285,7 +297,7 @@ fun PlayHubScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     MinimalToolTile(Icons.Outlined.CameraAlt, "Camera Scan", "Scan physical board", onOpenCameraScanner, "open_camera_scanner_card", Modifier.weight(1f))
-                    MinimalToolTile(Icons.Outlined.Bolt, "Checkmate FX", "16 cutscenes", onOpenSandbox, "open_sandbox_card", Modifier.weight(1f))
+                    MinimalToolTile(Icons.Outlined.Bolt, "Checkmate FX", "16 finishers", onOpenSandbox, "open_sandbox_card", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     MinimalToolTile(Icons.Outlined.Timer, "OTB Clock", "Physical timer", onOpenClock, "open_clock_card", Modifier.weight(1f))
@@ -318,20 +330,22 @@ fun PlayHubScreen(
                         Button(
                             onClick = { onCreateOnline(selectedTime, true) },
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("create_public_match_button")
                         ) {
                             Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Public", maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Public", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = { onCreateOnline(selectedTime, false) },
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f).height(48.dp).testTag("create_private_match_button")
                         ) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Friend Code", maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Friend Code", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
@@ -452,8 +466,8 @@ private fun MinimalToolTile(
                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = glass.subtleText, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = glass.subtleText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

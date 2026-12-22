@@ -25,7 +25,8 @@ import com.example.chess.PieceType
 fun DrawScope.drawChessPiece(
     piece: Piece,
     s: Float,
-    customization: PieceCustomization = PieceCustomization()
+    customization: PieceCustomization = PieceCustomization(),
+    animPhase: Float = 0f
 ) {
     val tint = customization.tintFor(piece.color)
     when (customization.style) {
@@ -33,7 +34,7 @@ fun DrawScope.drawChessPiece(
         PieceStyle.CLASSIC_INK -> drawClassicInkPiece(piece, s, tint)
         PieceStyle.ROYAL_NEO -> drawRoyalNeoPiece(piece, s, tint)
         PieceStyle.MINIMAL_FLAT -> drawMinimalFlatPiece(piece, s, tint)
-        PieceStyle.WITTY_ALIEN -> drawWittyAlienPiece(piece, s, tint)
+        PieceStyle.WITTY_ALIEN -> drawWittyAlienPiece(piece, s, tint, animPhase)
         else -> drawExtendedChessPiece(piece, s, customization.style, tint)
     }
 }
@@ -688,17 +689,25 @@ private fun DrawScope.drawRoyalNeoPiece(piece: Piece, s: Float, tint: PieceTint)
 private fun DrawScope.drawMinimalFlatPiece(piece: Piece, s: Float, tint: PieceTint) {
     val isDark = isDarkFill(tint)
     val fill = tint.fill
+    val rim = if (isDark) Color.White.copy(alpha = 0.26f) else tint.stroke
     val accent = if (isDark) tint.detail.copy(alpha = 0.85f) else tint.stroke
-    val stroke = Stroke(width = s * 0.03f, join = StrokeJoin.Round, cap = StrokeCap.Round)
+    val stroke = Stroke(width = s * 0.028f, join = StrokeJoin.Round, cap = StrokeCap.Round)
+
+    drawOval(
+        color = Color.Black.copy(alpha = 0.22f),
+        topLeft = Offset(s * 0.20f, s * 0.82f),
+        size = Size(s * 0.60f, s * 0.08f)
+    )
 
     fun shapeFill(path: Path) {
         drawPath(path, color = fill)
-        if (!isDark) drawPath(path, color = tint.stroke, style = stroke)
+        drawPath(path, color = rim, style = stroke)
     }
 
     when (piece.type) {
         PieceType.PAWN -> {
             drawRoundRect(fill, Offset(s * 0.27f, s * 0.76f), Size(s * 0.46f, s * 0.09f), CornerRadius(s * 0.04f, s * 0.04f))
+            drawRoundRect(rim, Offset(s * 0.27f, s * 0.76f), Size(s * 0.46f, s * 0.09f), CornerRadius(s * 0.04f, s * 0.04f), style = stroke)
             val trap = Path().apply {
                 moveTo(s * 0.34f, s * 0.76f)
                 lineTo(s * 0.44f, s * 0.45f)
@@ -707,8 +716,9 @@ private fun DrawScope.drawMinimalFlatPiece(piece: Piece, s: Float, tint: PieceTi
                 close()
             }
             shapeFill(trap)
-            drawCircle(fill, s * 0.14f, Offset(s * 0.50f, s * 0.30f))
-            if (!isDark) drawCircle(tint.stroke, s * 0.14f, Offset(s * 0.50f, s * 0.30f), style = stroke)
+            drawRoundRect(accent, Offset(s * 0.36f, s * 0.41f), Size(s * 0.28f, s * 0.045f), CornerRadius(s * 0.02f, s * 0.02f))
+            drawCircle(fill, s * 0.14f, Offset(s * 0.50f, s * 0.28f))
+            drawCircle(rim, s * 0.14f, Offset(s * 0.50f, s * 0.28f), style = stroke)
         }
         PieceType.ROOK -> {
             val rook = Path().apply {
@@ -735,6 +745,7 @@ private fun DrawScope.drawMinimalFlatPiece(piece: Piece, s: Float, tint: PieceTi
                 close()
             }
             shapeFill(rook)
+            drawRoundRect(accent, Offset(s * 0.33f, s * 0.71f), Size(s * 0.34f, s * 0.04f), CornerRadius(s * 0.02f, s * 0.02f))
         }
         PieceType.KNIGHT -> {
             val knight = Path().apply {
@@ -758,31 +769,45 @@ private fun DrawScope.drawMinimalFlatPiece(piece: Piece, s: Float, tint: PieceTi
                 lineTo(s * 0.73f, s * 0.85f)
                 lineTo(s * 0.62f, s * 0.62f)
                 lineTo(s * 0.68f, s * 0.39f)
-                lineTo(s * 0.50f, s * 0.16f)
+                lineTo(s * 0.50f, s * 0.18f)
                 lineTo(s * 0.32f, s * 0.39f)
                 lineTo(s * 0.38f, s * 0.62f)
                 close()
             }
             shapeFill(bishop)
-            drawLine(accent, Offset(s * 0.44f, s * 0.34f), Offset(s * 0.56f, s * 0.46f), strokeWidth = s * 0.04f, cap = StrokeCap.Round)
+            drawCircle(fill, s * 0.046f, Offset(s * 0.50f, s * 0.14f))
+            drawCircle(rim, s * 0.046f, Offset(s * 0.50f, s * 0.14f), style = stroke)
+            drawLine(accent, Offset(s * 0.46f, s * 0.31f), Offset(s * 0.57f, s * 0.42f), strokeWidth = s * 0.038f, cap = StrokeCap.Round)
         }
         PieceType.QUEEN -> {
             val queen = Path().apply {
                 moveTo(s * 0.25f, s * 0.85f)
                 lineTo(s * 0.75f, s * 0.85f)
-                lineTo(s * 0.83f, s * 0.28f)
-                lineTo(s * 0.64f, s * 0.47f)
-                lineTo(s * 0.50f, s * 0.19f)
-                lineTo(s * 0.36f, s * 0.47f)
-                lineTo(s * 0.17f, s * 0.28f)
+                lineTo(s * 0.82f, s * 0.28f)
+                lineTo(s * 0.65f, s * 0.47f)
+                lineTo(s * 0.61f, s * 0.20f)
+                lineTo(s * 0.50f, s * 0.43f)
+                lineTo(s * 0.39f, s * 0.20f)
+                lineTo(s * 0.35f, s * 0.47f)
+                lineTo(s * 0.18f, s * 0.28f)
                 close()
             }
             shapeFill(queen)
+            listOf(
+                Offset(s * 0.17f, s * 0.25f),
+                Offset(s * 0.38f, s * 0.18f),
+                Offset(s * 0.50f, s * 0.15f),
+                Offset(s * 0.62f, s * 0.18f),
+                Offset(s * 0.83f, s * 0.25f)
+            ).forEach { o ->
+                drawCircle(fill, s * 0.036f, o)
+                drawCircle(rim, s * 0.036f, o, style = stroke)
+            }
             drawRoundRect(accent, Offset(s * 0.29f, s * 0.71f), Size(s * 0.42f, s * 0.05f), CornerRadius(s * 0.02f, s * 0.02f))
         }
         PieceType.KING -> {
-            drawLine(fill, Offset(s * 0.50f, s * 0.10f), Offset(s * 0.50f, s * 0.30f), strokeWidth = s * 0.08f)
-            drawLine(fill, Offset(s * 0.38f, s * 0.18f), Offset(s * 0.62f, s * 0.18f), strokeWidth = s * 0.08f)
+            drawLine(rim, Offset(s * 0.50f, s * 0.10f), Offset(s * 0.50f, s * 0.30f), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
+            drawLine(rim, Offset(s * 0.38f, s * 0.18f), Offset(s * 0.62f, s * 0.18f), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
             val king = Path().apply {
                 moveTo(s * 0.26f, s * 0.85f)
                 lineTo(s * 0.74f, s * 0.85f)

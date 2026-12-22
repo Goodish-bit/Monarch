@@ -676,7 +676,7 @@ fun CheckmateEffectCustomizerCard(
                 Column {
                     Text("Board FX & Sound Studio", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "16 cutscenes · 10 sound packs · 11 board textures",
+                        text = "16 finishers · 10 sound packs · 11 board textures",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalGlassTokens.current.subtleText
                     )

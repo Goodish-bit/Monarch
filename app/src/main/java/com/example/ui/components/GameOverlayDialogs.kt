@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -185,7 +184,6 @@ fun GameOverResultDialog(
     checkmateEffect: CheckmateEffect,
     isCheckmateEnd: Boolean,
     winnerColor: PieceColor,
-    onReplayCutscene: () -> Unit,
     onSaveNote: () -> Unit,
     onAnalyze: () -> Unit,
     onRematch: () -> Unit,
@@ -230,18 +228,6 @@ fun GameOverResultDialog(
                         text = "RATING $deltaStr",
                         color = if (game.lastRatingDelta >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
-                }
-
-                if (isCheckmateEnd) {
-                    OutlinedButton(
-                        onClick = onReplayCutscene,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Icon(Icons.Outlined.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Replay Cutscene")
-                    }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

@@ -97,7 +97,6 @@ import com.example.chess.PieceType
 import com.example.chess.SoundPack
 import com.example.chess.Square
 import com.example.chess.UnlockStats
-import com.example.ui.components.CheckmateCutsceneOverlay
 import com.example.ui.components.CheckmateEffectCustomizerContent
 import com.example.ui.components.ChessBoardView
 import com.example.ui.components.GameOverResultDialog
@@ -190,8 +189,6 @@ fun GameScreen(
     var sanText by remember { mutableStateOf("") }
     var zenMode by remember(visualSettings.zenModeDefault) { mutableStateOf(visualSettings.zenModeDefault) }
     var arrowDrawMode by remember { mutableStateOf(false) }
-    var cutsceneDismissed by remember(game.gameOverTitle) { mutableStateOf(false) }
-    var cutsceneReplaySeq by remember { mutableIntStateOf(0) }
 
     val topColor = if (game.flipped) PieceColor.WHITE else PieceColor.BLACK
     val bottomColor = topColor.opposite()
@@ -225,15 +222,18 @@ fun GameScreen(
         GameStatus.CHECKMATE_BLACK_WINS -> PieceColor.BLACK
         else -> game.playerColor
     }
-    var showCutscene by remember(game.gameOverTitle, isCheckmateEnd, cutsceneReplaySeq) {
-        mutableStateOf(isCheckmateEnd && game.gameOverTitle != null && !cutsceneDismissed)
+    var showGameOverDialog by remember(game.gameOverTitle) {
+        mutableStateOf(game.gameOverTitle != null && !isCheckmateEnd)
     }
 
-    LaunchedEffect(showCutscene, checkmateEffect) {
-        if (showCutscene) {
-            delay(checkmateEffect.dialogDelayMs)
-            showCutscene = false
-            cutsceneDismissed = true
+    LaunchedEffect(game.gameOverTitle, isCheckmateEnd, checkmateEffect) {
+        if (game.gameOverTitle != null) {
+            if (isCheckmateEnd) {
+                delay(checkmateEffect.dialogDelayMs)
+            }
+            showGameOverDialog = true
+        } else {
+            showGameOverDialog = false
         }
     }
 
@@ -601,21 +601,6 @@ fun GameScreen(
                     }
                 }
             }
-
-            // Theatrical Checkmate Cutscene Overlay
-            CheckmateCutsceneOverlay(
-                visible = showCutscene,
-                effect = checkmateEffect,
-                winnerTitle = game.gameOverTitle ?: "Checkmate",
-                finishingSan = game.history.lastOrNull()?.san.orEmpty(),
-                matedColor = winnerColor.opposite(),
-                pieceCustomization = pieceCustomization,
-                playTrigger = cutsceneReplaySeq,
-                onDismiss = {
-                    showCutscene = false
-                    cutsceneDismissed = true
-                }
-            )
         }
     }
 
@@ -692,7 +677,7 @@ fun GameScreen(
         }
     }
 
-    if (game.gameOverTitle != null && !showCutscene) {
+    if (game.gameOverTitle != null && showGameOverDialog) {
         GameOverResultDialog(
             context = context,
             game = game,
@@ -702,11 +687,6 @@ fun GameScreen(
             checkmateEffect = checkmateEffect,
             isCheckmateEnd = isCheckmateEnd,
             winnerColor = winnerColor,
-            onReplayCutscene = {
-                cutsceneDismissed = false
-                cutsceneReplaySeq++
-                showCutscene = true
-            },
             onSaveNote = { showSaveNoteDialog = true },
             onAnalyze = onAnalyze,
             onRematch = onRematch,

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
@@ -58,10 +57,8 @@ import com.example.chess.BoardVisualSettings
 import com.example.chess.CaptureEffect
 import com.example.chess.CheckmateEffect
 import com.example.chess.ChessBoard
-import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
 import com.example.chess.UnlockStats
-import com.example.ui.components.CheckmateCutsceneOverlay
 import com.example.ui.components.ChessBoardView
 
 private val SANDBOX_MATE_BOARD = ChessBoard.fromFen("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3")
@@ -84,8 +81,6 @@ fun CheckmateSandboxScreen(
 
     var previewEffect by remember(equippedEffect) { mutableStateOf(equippedEffect) }
     var replayKey by remember { mutableIntStateOf(0) }
-    var showCutscene by remember { mutableStateOf(false) }
-    var cutsceneKey by remember { mutableIntStateOf(0) }
     val isUnlocked = previewEffect.isUnlocked(unlockStats)
     val isEquipped = previewEffect == equippedEffect
 
@@ -109,13 +104,13 @@ fun CheckmateSandboxScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Checkmate Cutscenes",
+                        "Checkmate Effects",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
-                        "Preview all 16 cutscenes & finishers live with sound",
+                        "Preview all 16 board finishers live with sound",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFA1A1AA)
                     )
@@ -176,23 +171,6 @@ fun CheckmateSandboxScreen(
 
                 OutlinedButton(
                     onClick = {
-                        cutsceneKey++
-                        showCutscene = true
-                        onPreviewSound(previewEffect)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("sandbox_cutscene_button")
-                ) {
-                    Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Cutscene", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-
-                OutlinedButton(
-                    onClick = {
                         if (isUnlocked && !isEquipped) {
                             onSelectEffect(previewEffect)
                         }
@@ -200,6 +178,7 @@ fun CheckmateSandboxScreen(
                     enabled = isUnlocked && !isEquipped,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
+                        .weight(1f)
                         .height(48.dp)
                         .testTag("sandbox_equip_button")
                 ) {
@@ -297,16 +276,5 @@ fun CheckmateSandboxScreen(
                 }
             }
         }
-
-        CheckmateCutsceneOverlay(
-            visible = showCutscene,
-            effect = previewEffect,
-            winnerTitle = "Monarch Checkmate",
-            finishingSan = "Qh4#",
-            matedColor = PieceColor.WHITE,
-            pieceCustomization = pieceCustomization,
-            playTrigger = cutsceneKey,
-            onDismiss = { showCutscene = false }
-        )
     }
 }

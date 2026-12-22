@@ -52,6 +52,7 @@ import com.example.chess.GameStatus
 import com.example.chess.Piece
 import com.example.chess.PieceColor
 import com.example.chess.PieceCustomization
+import com.example.chess.PieceStyle
 import com.example.chess.Square
 import com.example.ui.theme.LocalGlassTokens
 import kotlin.math.PI
@@ -142,6 +143,18 @@ fun ChessBoardView(
         animationSpec = infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "winnerGlow"
     )
+    val alienPhase = if (pieceCustomization.style == PieceStyle.WITTY_ALIEN) {
+        val alienTransition = rememberInfiniteTransition(label = "alienLife")
+        val phase by alienTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+            label = "alienPhase"
+        )
+        phase
+    } else {
+        0f
+    }
 
     // Cinematic checkmate timeline driven by selected CheckmateEffect
     val mateProgress = remember { Animatable(0f) }
@@ -542,7 +555,7 @@ fun ChessBoardView(
                     val pivot = restOffset + Offset(cellSize * 0.5f, cellSize * 0.5f)
                     scale(scale = pieceScaleFactor, pivot = pivot) {
                         translate(left = restOffset.x, top = restOffset.y) {
-                            drawChessPiece(piece, cellSize, pieceCustomization)
+                            drawChessPiece(piece, cellSize, pieceCustomization, alienPhase)
                         }
                     }
                 }
@@ -638,10 +651,10 @@ fun ChessBoardView(
             // Draw airborne castling rook and main moving piece on top of all other pieces
             if (!visualSettings.blindfoldMode || isCheckmate) {
                 movingRookData?.let { (piece, offset, lift) ->
-                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
+                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization, alienPhase)
                 }
                 movingPieceData?.let { (piece, offset, lift) ->
-                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization)
+                    drawLiftedPiece(piece, offset, cellSize, lift, pieceCustomization, alienPhase)
                 }
             }
 
@@ -695,7 +708,8 @@ fun ChessBoardView(
                     offset = Offset(activeDragPos.x - cellSize * 0.5f, activeDragPos.y - cellSize * 0.72f),
                     cellSize = cellSize,
                     lift = 1.0f,
-                    customization = pieceCustomization
+                    customization = pieceCustomization,
+                    animPhase = alienPhase
                 )
             }
 
@@ -733,7 +747,8 @@ private fun DrawScope.drawLiftedPiece(
     offset: Offset,
     cellSize: Float,
     lift: Float,
-    customization: PieceCustomization
+    customization: PieceCustomization,
+    animPhase: Float = 0f
 ) {
     if (lift > 0.02f) {
         drawCircle(
@@ -746,7 +761,7 @@ private fun DrawScope.drawLiftedPiece(
     val pivot = Offset(offset.x + cellSize * 0.5f, offset.y + cellSize * 0.5f)
     scale(scale = pieceScale, pivot = pivot) {
         translate(left = offset.x, top = offset.y) {
-            drawChessPiece(piece, cellSize, customization)
+            drawChessPiece(piece, cellSize, customization, animPhase)
         }
     }
 }
